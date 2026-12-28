@@ -56,7 +56,7 @@ public final class FruitAbilities {
 	private static boolean fireBullet(ServerPlayer player) {
 		ServerLevel level = player.level();
 		level.addFreshEntity(new FireBullet(level, player, player.getLookAngle()));
-		sound(player, SoundEvents.BLAZE_SHOOT, 1.2F);
+		sound(player, SoundEvents.BLAZE_SHOOT.value(), 1.2F);
 		return true;
 	}
 
