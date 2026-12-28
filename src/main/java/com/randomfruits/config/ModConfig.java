@@ -1,0 +1,114 @@
+package com.randomfruits.config;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+
+import net.fabricmc.loader.api.FabricLoader;
+
+import com.randomfruits.RandomFruitsMod;
+
+/** Settings read from config/randomfruits.json. Chances are 0.0 to 1.0 per drop. */
+public final class ModConfig {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static ModConfig instance = new ModConfig();
+
+	/** Mode used by a world until someone runs /randomdrops mode. */
+	public String defaultMode = "chaotic";
+
+	public double fruitChance = 0.05;
+	public double rareChance = 0.02;
+	public double uncommonChance = 0.18;
+
+	/** How often a tool, weapon or piece of armor arrives enchanted. */
+	public double enchantedGearChance = 0.35;
+
+	/** Relative weights used once a fruit has been rolled. */
+	public int flameFruitWeight = 60;
+	public int lightFruitWeight = 30;
+	public int darkFruitWeight = 10;
+
+	/** Show the fruit name and cooldowns above the hotbar. */
+	public boolean showCooldownHud = true;
+
+	/** Items that must never drop. Operator-only blocks are listed by default. */
+	public List<String> excludedItems = new ArrayList<>(List.of(
+			"minecraft:barrier",
+			"minecraft:chain_command_block",
+			"minecraft:command_block",
+			"minecraft:command_block_minecart",
+			"minecraft:debug_stick",
+			"minecraft:jigsaw",
+			"minecraft:knowledge_book",
+			"minecraft:light",
+			"minecraft:repeating_command_block",
+			"minecraft:structure_block",
+			"minecraft:structure_void",
+			"minecraft:test_block",
+			"minecraft:test_instance_block"
+	));
+
+	public static ModConfig get() {
+		return instance;
+	}
+
+	public static void load() {
+		Path file = FabricLoader.getInstance().getConfigDir().resolve("randomfruits.json");
+
+		if (Files.exists(file)) {
+			try (Reader reader = Files.newBufferedReader(file)) {
+				ModConfig loaded = GSON.fromJson(reader, ModConfig.class);
+
+				if (loaded != null) {
+					loaded.sanitize();
+					instance = loaded;
+				}
+			} catch (IOException | JsonParseException e) {
+				// Leave the broken file alone so the owner can fix the typo.
+				RandomFruitsMod.LOGGER.error("Could not read {}, using default settings", file, e);
+			}
+
+			return;
+		}
+
+		try {
+			Files.createDirectories(file.getParent());
+
+			try (Writer writer = Files.newBufferedWriter(file)) {
+				GSON.toJson(instance, writer);
+			}
+		} catch (IOException e) {
+			RandomFruitsMod.LOGGER.error("Could not write {}", file, e);
+		}
+	}
+
+	private void sanitize() {
+		fruitChance = clampChance(fruitChance);
+		rareChance = clampChance(rareChance);
+		uncommonChance = clampChance(uncommonChance);
+		enchantedGearChance = clampChance(enchantedGearChance);
+		flameFruitWeight = Math.max(0, flameFruitWeight);
+		lightFruitWeight = Math.max(0, lightFruitWeight);
+		darkFruitWeight = Math.max(0, darkFruitWeight);
+
+		if (defaultMode == null) {
+			defaultMode = "chaotic";
+		}
+
+		if (excludedItems == null) {
+			excludedItems = new ArrayList<>();
+		}
+	}
+
+	private static double clampChance(double value) {
+		return Double.isNaN(value) ? 0.0 : Math.max(0.0, Math.min(1.0, value));
+	}
+}

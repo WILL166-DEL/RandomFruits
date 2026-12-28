@@ -1,0 +1,35 @@
+{
+  "item.randomfruits.flame_fruit": "Flame Fruit",
+  "item.randomfruits.dark_fruit": "Dark Fruit",
+  "item.randomfruits.light_fruit": "Light Fruit",
+
+  "tooltip.randomfruits.rarity.uncommon": "✦ UNCOMMON ELEMENTAL ✦",
+  "tooltip.randomfruits.rarity.legendary": "✦ LEGENDARY ELEMENTAL ✦",
+  "tooltip.randomfruits.rarity.mythical": "✦ MYTHICAL ELEMENTAL ✦",
+  "tooltip.randomfruits.flame.passive": "Passive: Fire resistance",
+  "tooltip.randomfruits.dark.passive": "Passive: Take less damage",
+  "tooltip.randomfruits.light.passive": "Passive: Move faster",
+  "tooltip.randomfruits.replace": "Eating this replaces your current power",
+
+  "ability.randomfruits.flame.z": "Fire Bullet",
+  "ability.randomfruits.flame.x": "Flame Flight",
+  "ability.randomfruits.flame.c": "Fire Beam",
+  "ability.randomfruits.dark.z": "Dark Hole",
+  "ability.randomfruits.dark.x": "Shadow Step",
+  "ability.randomfruits.dark.c": "Black Spiral",
+  "ability.randomfruits.light.z": "Light Ray",
+  "ability.randomfruits.light.x": "Light Flight",
+
+  "message.randomfruits.gained": "You gained the power of the %s!",
+  "message.randomfruits.replaced": "Your %s power was replaced by the %s!",
+  "message.randomfruits.pulled": "✦ A %s dropped!",
+
+  "commands.randomfruits.mode.set": "Random drops mode set to %s",
+  "commands.randomfruits.mode.query": "Random drops mode is %s",
+  "commands.randomfruits.reshuffled": "Shuffled drop table regenerated",
+
+  "key.category.randomfruits.abilities": "Random Fruits",
+  "key.randomfruits.ability_z": "Fruit Ability 1",
+  "key.randomfruits.ability_x": "Fruit Ability 2",
+  "key.randomfruits.ability_c": "Fruit Ability 3"
+}

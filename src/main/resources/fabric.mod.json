@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "randomfruits",
+	"version": "${version}",
+	"name": "Random Fruits",
+	"description": "Every block and mob drops a random item, and rare fruits grant elemental powers.",
+	"authors": [
+		"Miriam Oladipo"
+	],
+	"license": "MIT",
+	"icon": "assets/randomfruits/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.randomfruits.RandomFruitsMod"
+		],
+		"client": [
+			"com.randomfruits.client.RandomFruitsClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
