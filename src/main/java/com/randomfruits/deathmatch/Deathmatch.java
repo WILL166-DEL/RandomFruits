@@ -50,6 +50,7 @@ public final class Deathmatch {
 	private static Phase phase = Phase.WAITING;
 	private static int phaseTicks;
 	private static boolean solo;
+	private static boolean timerDone;
 	private static final Set<UUID> ALIVE = new LinkedHashSet<>();
 	private static DeathmatchData.@Nullable Arena arena;
 	private static @Nullable ServerBossEvent bar;
@@ -62,6 +63,7 @@ public final class Deathmatch {
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			reset();
+			timerDone = false;
 			// A leftover backup means the server crashed during a match.
 			restoreBorder(server);
 		});
@@ -125,6 +127,10 @@ public final class Deathmatch {
 
 	public static boolean isContestant(ServerPlayer player) {
 		return isActive() && ALIVE.contains(player.getUUID());
+	}
+
+	public static boolean isTimerOn() {
+		return ModConfig.get().deathmatchEnabled && !timerDone;
 	}
 
 	public static long secondsUntilStart(MinecraftServer server) {
@@ -196,7 +202,7 @@ public final class Deathmatch {
 		ModConfig config = ModConfig.get();
 		int online = server.getPlayerList().getPlayerCount();
 
-		if (!config.deathmatchEnabled || online == 0) {
+		if (!isTimerOn() || online == 0) {
 			hideBar();
 			return;
 		}
@@ -353,10 +359,7 @@ public final class Deathmatch {
 			}
 		}
 
-		if (!ModConfig.get().deathmatchRepeats) {
-			// Park the timer: only /deathmatch start begins another match in this session.
-			ModConfig.get().deathmatchEnabled = false;
-		}
+		timerDone = !ModConfig.get().deathmatchRepeats;
 	}
 
 	/** Operator stop. Returns false if no match is running. */

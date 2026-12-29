@@ -7,7 +7,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 
-import com.randomfruits.config.ModConfig;
 import com.randomfruits.deathmatch.Deathmatch;
 
 /** /deathmatch for everyone; /deathmatch start, stop and setarena for operators. */
@@ -61,7 +60,7 @@ public final class DeathmatchCommand {
 
 		if (Deathmatch.isActive()) {
 			message = Component.translatable("commands.randomfruits.deathmatch.running", Deathmatch.aliveCount());
-		} else if (!ModConfig.get().deathmatchEnabled) {
+		} else if (!Deathmatch.isTimerOn()) {
 			message = Component.translatable("commands.randomfruits.deathmatch.disabled");
 		} else {
 			message = Component.translatable("commands.randomfruits.deathmatch.next",

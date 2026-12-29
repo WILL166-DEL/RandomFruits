@@ -41,7 +41,7 @@ public class RandomFruitsGameTest {
 	}
 
 	/** One test, because abilities and the match both act on every player on the server. */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 2400)
 	public void deathmatchRunsFromStartToFinish(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
 		WorldBorder border = server.overworld().getWorldBorder();
@@ -97,6 +97,20 @@ public class RandomFruitsGameTest {
 			helper.assertTrue(border.getSize() == originalSize && border.getCenterX() == originalCenter, "Border not restored");
 			helper.assertTrue(first.position().distanceTo(home) < 3.0, "Player was not returned");
 			helper.assertTrue(first.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "Game mode not restored");
+
+			// From here on nobody starts a match: the playtime timer has to do it.
+			config.deathmatchMinutes = 1;
+		});
+
+		helper.runAfterDelay(245 + 230 + 1000, () ->
+				helper.assertFalse(Deathmatch.isActive(), "Timed match started too early"));
+
+		helper.runAfterDelay(245 + 230 + 1240, () -> {
+			helper.assertTrue(Deathmatch.isActive(), "Timer did not start a match");
+			helper.assertValueEqual(Deathmatch.aliveCount(), 3, "players alive");
+			helper.assertTrue(Deathmatch.stop(server), "Match did not stop");
+			helper.assertTrue(border.getSize() == originalSize, "Border not restored after stop");
+			helper.assertTrue(first.position().distanceTo(home) < 3.0, "Player was not returned after stop");
 
 			for (ServerPlayer player : new ServerPlayer[] {first, second, third}) {
 				server.getPlayerList().remove(player);
