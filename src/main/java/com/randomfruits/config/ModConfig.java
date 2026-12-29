@@ -39,6 +39,21 @@ public final class ModConfig {
 	/** Show the fruit name and cooldowns above the hotbar. */
 	public boolean showCooldownHud = true;
 
+	/** Move everyone to a shrinking arena after this many minutes of play. */
+	public boolean deathmatchEnabled = true;
+	public int deathmatchMinutes = 30;
+
+	/** Restart the timer after each match. If false, only one timed match runs per server start. */
+	public boolean deathmatchRepeats = true;
+
+	/** Arena width in blocks at the start and at the end, and how long the border takes to close. */
+	public int arenaStartSize = 150;
+	public int arenaEndSize = 6;
+	public int arenaShrinkSeconds = 300;
+
+	/** Seconds without damage after arriving, so everyone can load in and get ready. */
+	public int arenaGraceSeconds = 15;
+
 	/** Items that must never drop. Operator-only blocks are listed by default. */
 	public List<String> excludedItems = new ArrayList<>(List.of(
 			"minecraft:barrier",
@@ -74,11 +89,11 @@ public final class ModConfig {
 			} catch (IOException | JsonParseException e) {
 				// Leave the broken file alone so the owner can fix the typo.
 				RandomFruitsMod.LOGGER.error("Could not read {}, using default settings", file, e);
+				return;
 			}
-
-			return;
 		}
 
+		// Always written back, so settings added by an update appear in older files.
 		try {
 			Files.createDirectories(file.getParent());
 
@@ -98,6 +113,11 @@ public final class ModConfig {
 		flameFruitWeight = Math.max(0, flameFruitWeight);
 		lightFruitWeight = Math.max(0, lightFruitWeight);
 		darkFruitWeight = Math.max(0, darkFruitWeight);
+		deathmatchMinutes = clamp(deathmatchMinutes, 1, 1440);
+		arenaStartSize = clamp(arenaStartSize, 20, 1000);
+		arenaEndSize = clamp(arenaEndSize, 2, arenaStartSize - 1);
+		arenaShrinkSeconds = clamp(arenaShrinkSeconds, 10, 7200);
+		arenaGraceSeconds = clamp(arenaGraceSeconds, 1, 300);
 
 		if (defaultMode == null) {
 			defaultMode = "chaotic";
@@ -106,6 +126,10 @@ public final class ModConfig {
 		if (excludedItems == null) {
 			excludedItems = new ArrayList<>();
 		}
+	}
+
+	private static int clamp(int value, int min, int max) {
+		return Math.max(min, Math.min(max, value));
 	}
 
 	private static double clampChance(double value) {

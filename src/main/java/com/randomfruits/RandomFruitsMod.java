@@ -14,8 +14,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.randomfruits.ability.DarkVortex;
+import com.randomfruits.command.DeathmatchCommand;
 import com.randomfruits.command.RandomDropsCommand;
 import com.randomfruits.config.ModConfig;
+import com.randomfruits.deathmatch.Deathmatch;
 import com.randomfruits.drops.DropSettings;
 import com.randomfruits.drops.RandomDropEvents;
 import com.randomfruits.drops.RandomDropTable;
@@ -44,9 +46,13 @@ public final class RandomFruitsMod implements ModInitializer {
 				(payload, context) -> FruitManager.useAbility(context.player(), payload.slot()));
 
 		CommandRegistrationCallback.EVENT.register(
-				(dispatcher, buildContext, selection) -> RandomDropsCommand.register(dispatcher));
+				(dispatcher, buildContext, selection) -> {
+					RandomDropsCommand.register(dispatcher);
+					DeathmatchCommand.register(dispatcher);
+				});
 
 		RandomDropEvents.register();
+		Deathmatch.register();
 
 		ServerLifecycleEvents.SERVER_STARTED.register(RandomDropTable::rebuildPools);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> DarkVortex.clearAll());
