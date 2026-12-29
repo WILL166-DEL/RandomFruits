@@ -79,7 +79,7 @@ public class RandomFruitsGameTest {
 		// 2 s grace, then halfway through the 20 s shrink.
 		helper.runAfterDelay(245, () -> {
 			double middle = (config.arenaStartSize + config.arenaEndSize) / 2.0;
-			helper.assertValueInBetween(border.getSize(), middle - 10.0, middle + 10.0, "border size halfway");
+			helper.assertTrue(Math.abs(border.getSize() - middle) < 10.0, "Border is " + border.getSize() + " halfway");
 			helper.assertTrue(Deathmatch.phase() == Deathmatch.Phase.SHRINKING, "Wrong phase " + Deathmatch.phase());
 
 			helper.assertFalse(die(first), "Death was not cancelled");
