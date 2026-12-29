@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "randomfruits-test",
+	"version": "1.0.0",
+	"name": "Random Fruits tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.randomfruits.test.RandomFruitsGameTest"
+		]
+	}
+}

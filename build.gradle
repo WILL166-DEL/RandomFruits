@@ -16,6 +16,16 @@ loom {
 	}
 }
 
+// Server game tests run as part of "gradlew build".
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "randomfruits-test"
+		enableGameTests = true
+		enableClientGameTests = false
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
