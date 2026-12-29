@@ -1,0 +1,18 @@
+name: probe
+on: [push]
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: 'microsoft' }
+      - run: |
+          chmod +x gradlew; ./gradlew compileJava -q || true
+          J=$(find ~/.gradle .gradle -name '*.jar' -size +5M | grep -i minecraft | tr '\n' ':'); echo "$J"
+          M=net.minecraft
+          echo PROBE_START
+          javap -protected -cp "$J" $M.world.level.border.WorldBorder '$M.world.level.border.WorldBorder$Settings' $M.server.level.ServerBossEvent $M.world.BossEvent '$M.world.BossEvent$BossBarColor' $M.network.protocol.game.ClientboundSetTitleTextPacket $M.network.protocol.game.ClientboundSetSubtitleTextPacket $M.network.protocol.game.ClientboundSetTitlesAnimationPacket $M.server.players.PlayerList $M.world.entity.Relative $M.world.level.GameType || true
+          javap -protected -cp "$J" "$M.world.level.border.WorldBorder\$Settings" "$M.world.BossEvent\$BossBarColor" "$M.world.BossEvent\$BossBarOverlay" || true
+          for c in server.level.ServerPlayer world.entity.Entity world.entity.LivingEntity server.level.ServerLevel world.level.Level world.level.LevelReader world.level.LevelHeightAccessor server.MinecraftServer gametest.framework.GameTestHelper; do echo "## $c"; javap -protected -cp "$J" $M.$c | grep -E 'teleport|setGameMode|gameMode|heal|Health|getHeight|MinY|MaxY|getLevel\(|dimension|isRemoved|stopRiding|clearFire|removeAllEffects|closeContainer|getChunk\(|getTickCount|getServer|ock.*Player|assert|succeed|runAfter|getLevel|connection|stopSleep|Vehicle|getCombat|isDedicated|registryAccess|getSharedSpawn|espawn|ddRegionTicket|orceLoad|getBlockState|setBlockAndUpdate|isCurrentlyGlowing|getYRot|getXRot' || true; done
+          echo PROBE_END
