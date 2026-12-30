@@ -161,8 +161,8 @@ public class RandomFruitsGameTest {
 	public void abilitiesHurtMobs(GameTestHelper helper) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.setGameMode(GameType.SURVIVAL);
-		Vec3 spot = helper.absolutePos(new BlockPos(1, 2, 1)).getCenter();
-		player.teleportTo(spot.x, spot.y, spot.z);
+		BlockPos spot = helper.absolutePos(new BlockPos(1, 2, 1));
+		player.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
 		FruitManager.eat(player, FruitType.STONE);
 		Husk husk = helper.spawn(EntityTypes.HUSK, new BlockPos(2, 2, 1));
 		float before = husk.getHealth();
