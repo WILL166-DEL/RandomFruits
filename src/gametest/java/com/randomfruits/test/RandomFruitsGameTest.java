@@ -1,10 +1,15 @@
 package com.randomfruits.test;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 
@@ -16,8 +21,10 @@ import com.randomfruits.deathmatch.Deathmatch;
 import com.randomfruits.drops.DropMode;
 import com.randomfruits.drops.DropSettings;
 import com.randomfruits.drops.RandomDropTable;
+import com.randomfruits.fruit.FruitItems;
 import com.randomfruits.fruit.FruitManager;
 import com.randomfruits.fruit.FruitType;
+import com.randomfruits.god.GodFruit;
 
 public class RandomFruitsGameTest {
 	@GameTest
@@ -58,16 +65,22 @@ public class RandomFruitsGameTest {
 		first.setGameMode(GameType.SURVIVAL);
 		Vec3 home = first.position();
 
-		// Every ability of every fruit must run without throwing.
+		// Every ability of every fruit must run without throwing. The tick loop then runs what they started.
 		for (FruitType type : FruitType.values()) {
 			FruitManager.eat(second, type);
 
 			for (int slot = 0; slot < FruitType.SLOT_COUNT; slot++) {
-				FruitManager.useAbility(second, slot);
+				if (type.hasAbility(slot)) {
+					// Called directly so cooldowns do not hide an ability from the test.
+					type.ability(slot).action().test(second);
+				}
 			}
 		}
 
-		helper.assertTrue(FruitManager.state(second).fruit() == FruitType.LIGHT, "Fruit was not replaced");
+		helper.assertTrue(FruitManager.isGod(second), "The last fruit eaten is not active");
+		helper.assertFalse(allowsDamage(second), "A god was hurt");
+		FruitManager.tick(server);
+		helper.assertTrue(second.getAbilities().mayfly, "A god cannot fly");
 
 		helper.assertTrue(Deathmatch.start(server), "Match did not start");
 		helper.assertFalse(Deathmatch.start(server), "Second match started");
@@ -75,6 +88,7 @@ public class RandomFruitsGameTest {
 		helper.assertTrue(border.getSize() == config.arenaStartSize, "Border was not set");
 		helper.assertTrue(first.position().distanceTo(home) > 500.0, "Player was not moved");
 		helper.assertTrue(border.isWithinBounds(first.position()), "Player is outside the arena");
+		helper.assertFalse(FruitManager.isGod(second), "A god is immortal in a match");
 
 		// 2 s grace, then halfway through the 20 s shrink.
 		helper.runAfterDelay(245, () -> {
@@ -82,6 +96,7 @@ public class RandomFruitsGameTest {
 			helper.assertTrue(Math.abs(border.getSize() - middle) < 10.0, "Border is " + border.getSize() + " halfway");
 			helper.assertTrue(Deathmatch.phase() == Deathmatch.Phase.SHRINKING, "Wrong phase " + Deathmatch.phase());
 
+			helper.assertTrue(allowsDamage(second), "A god cannot be hurt in a match");
 			helper.assertFalse(die(first), "Death was not cancelled");
 			helper.assertTrue(first.gameMode.getGameModeForPlayer() == GameType.SPECTATOR, "Loser is not spectating");
 			helper.assertTrue(first.getHealth() > 0.0F, "Loser has no health");
@@ -118,6 +133,56 @@ public class RandomFruitsGameTest {
 
 			helper.succeed();
 		});
+	}
+
+	@GameTest
+	public void godFruitIsFoundOnce(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+
+		GodFruit.hide(server);
+		Block secret = GodFruit.hidingPlace(server);
+		helper.assertTrue(secret != Blocks.AIR, "No hiding place");
+		helper.assertFalse(GodFruit.onBreak(helper.getLevel(), player, pos, Blocks.DIRT), "Dirt held the fruit");
+		helper.assertTrue(GodFruit.onBreak(helper.getLevel(), player, pos, secret), "Secret block was empty");
+		helper.assertFalse(GodFruit.onBreak(helper.getLevel(), player, pos, secret), "Fruit found twice");
+		helper.assertTrue(GodFruit.isFound(server), "Fruit is not marked as found");
+		server.getPlayerList().remove(player);
+
+		for (int i = 0; i < 20000; i++) {
+			helper.assertFalse(RandomDropTable.roll(helper.getLevel(), "x").is(FruitItems.get(FruitType.GOD)), "God Fruit dropped at random");
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void abilitiesHurtMobs(GameTestHelper helper) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		Vec3 spot = helper.absolutePos(new BlockPos(1, 2, 1)).getCenter();
+		player.teleportTo(spot.x, spot.y, spot.z);
+		FruitManager.eat(player, FruitType.STONE);
+		Husk husk = helper.spawn(EntityTypes.HUSK, new BlockPos(2, 2, 1));
+		float before = husk.getHealth();
+		FruitManager.useAbility(player, 2);
+		helper.assertTrue(husk.getHealth() < before, "Ground Breaker did no damage");
+		helper.assertTrue(FruitManager.state(player).cReadyAt() > 0L, "No cooldown was started");
+
+		float after = husk.getHealth();
+		FruitManager.useAbility(player, 2);
+		helper.assertTrue(husk.getHealth() == after, "Ability ignored its cooldown");
+		server(helper).getPlayerList().remove(player);
+		helper.succeed();
+	}
+
+	private static MinecraftServer server(GameTestHelper helper) {
+		return helper.getLevel().getServer();
+	}
+
+	private static boolean allowsDamage(ServerPlayer player) {
+		return ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(player, player.damageSources().magic(), 5.0F);
 	}
 
 	private static boolean die(ServerPlayer player) {

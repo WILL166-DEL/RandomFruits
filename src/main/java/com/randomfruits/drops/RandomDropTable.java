@@ -28,6 +28,7 @@ import com.randomfruits.RandomFruitsMod;
 import com.randomfruits.config.ModConfig;
 import com.randomfruits.fruit.FruitItem;
 import com.randomfruits.fruit.FruitItems;
+import com.randomfruits.fruit.FruitTier;
 import com.randomfruits.fruit.FruitType;
 
 /** Sorts the whole item registry into rarity pools and rolls drops from them. */
@@ -134,20 +135,36 @@ public final class RandomDropTable {
 		return finish(level, new ItemStack(pool.get(random.nextInt(pool.size()))), random);
 	}
 
+	/** Picks a rarity first, then any fruit of that rarity. The God Fruit has no weight, so it never appears. */
 	private static FruitType rollFruit(ModConfig config, RandomSource random) {
-		int total = config.flameFruitWeight + config.lightFruitWeight + config.darkFruitWeight;
+		int[] weights = {config.uncommonFruitWeight, config.rareFruitWeight,
+				config.legendaryFruitWeight, config.mythicalFruitWeight};
+		int total = 0;
+
+		for (int weight : weights) {
+			total += weight;
+		}
 
 		if (total <= 0) {
 			return null;
 		}
 
 		int pick = random.nextInt(total);
+		int tier = 0;
 
-		if (pick < config.flameFruitWeight) {
-			return FruitType.FLAME;
+		while (pick >= weights[tier]) {
+			pick -= weights[tier++];
 		}
 
-		return pick < config.flameFruitWeight + config.lightFruitWeight ? FruitType.LIGHT : FruitType.DARK;
+		List<FruitType> options = new ArrayList<>();
+
+		for (FruitType type : FruitType.values()) {
+			if (type.tier() == FruitTier.values()[tier]) {
+				options.add(type);
+			}
+		}
+
+		return options.get(random.nextInt(options.size()));
 	}
 
 	/** Fills in items that would otherwise be blank: potions, enchanted books and gear. */

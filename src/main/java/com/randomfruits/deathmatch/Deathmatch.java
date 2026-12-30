@@ -405,6 +405,8 @@ public final class Deathmatch {
 		ServerLevel level = player.level().getServer().overworld();
 		Vec3 spot = ArenaTerrain.standingSpot(level, x, z);
 		FruitManager.cancelFlight(player);
+		FruitManager.grounded(player);
+		player.removeAllEffects();
 		player.closeContainer();
 		player.stopRiding();
 		player.teleportTo(level, spot.x, spot.y, spot.z, Set.of(), player.getYRot(), player.getXRot(), true);

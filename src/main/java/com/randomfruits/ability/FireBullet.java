@@ -48,8 +48,7 @@ final class FireBullet extends LargeFireball {
 		if (hit instanceof EntityHitResult entityHit
 				&& entityHit.getEntity() instanceof LivingEntity target
 				&& Targeting.canHit(caster, target)) {
-			target.hurtServer(level, level.damageSources().playerAttack(caster), DIRECT_DAMAGE);
-			target.igniteForSeconds(4.0F);
+			Strike.of(DIRECT_DAMAGE).fire(4).apply(caster, target, caster.position());
 		}
 
 		// Passing the caster as the source keeps the blast from hurting them.
