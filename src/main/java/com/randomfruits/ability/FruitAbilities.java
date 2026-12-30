@@ -773,6 +773,460 @@ public final class FruitAbilities {
 		return true;
 	}
 
+	// ---- Lantern: light and safety ----
+
+	public static boolean lampThrow(ServerPlayer p) {
+		Moves.shoot(p, p.getLookAngle(), ParticleTypes.GLOW, 1.3, 0.03, 2.5, Strike.of(5).fire(3).status(MobEffects.GLOWING, 8, 0));
+		Moves.sound(p, SoundEvents.FIRECHARGE_USE, 1.8);
+		return true;
+	}
+
+	/** Leaves a lit circle that heals the player while they stand in it. */
+	public static boolean safeLight(ServerPlayer p) {
+		Vec3 center = p.position();
+		ActiveEffects.run(p, age -> {
+			if (age % 20 == 0) {
+				Moves.nova(p, center, 4.0, ParticleTypes.GLOW, Strike.of(0).push(0.8, 0.2));
+
+				if (p.position().distanceTo(center) <= 4.0) {
+					p.heal(3.0F);
+				}
+			}
+
+			return age < 100;
+		});
+		Moves.sound(p, SoundEvents.BEACON_ACTIVATE, 1.2);
+		return true;
+	}
+
+	public static boolean flashburst(ServerPlayer p) {
+		blindMobs(p, 9.0);
+		Moves.nova(p, p.position(), 9.0, ParticleTypes.FIREWORK, Strike.of(4)
+				.status(MobEffects.BLINDNESS, 5, 0).status(MobEffects.GLOWING, 10, 0));
+		Moves.sound(p, SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.8);
+		return true;
+	}
+
+	// ---- Needle: many small hits ----
+
+	public static boolean needleRain(ServerPlayer p) {
+		ActiveEffects.run(p, age -> {
+			// Waves are spaced so that each can hurt the same target again.
+			if (age % 11 == 0) {
+				Moves.volley(p, 5, 4.0, ParticleTypes.CRIT, 2.0, 0.0, 0.0, Strike.of(4));
+				Moves.sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.8);
+			}
+
+			return age < 22;
+		});
+		return true;
+	}
+
+	public static boolean pinCushion(ServerPlayer p) {
+		ActiveEffects.run(p, age -> {
+			if (age % 10 == 0) {
+				Moves.nova(p, p.position(), 2.5, ParticleTypes.CRIT, Strike.of(3).push(0.5, 0.1));
+			}
+
+			return age < 120;
+		});
+		Moves.sound(p, SoundEvents.ANVIL_LAND, 1.8);
+		return true;
+	}
+
+	public static boolean longStitch(ServerPlayer p) {
+		Moves.beam(p, 28.0, 0.4, ParticleTypes.ENCHANTED_HIT, Strike.of(6).push(-1.6, 0.35));
+		Moves.sound(p, SoundEvents.SPIDER_AMBIENT, 1.6);
+		return true;
+	}
+
+	// ---- Ink: hiding ----
+
+	public static boolean inkBlot(ServerPlayer p) {
+		Moves.shoot(p, p.getLookAngle(), ParticleTypes.SQUID_INK, 1.4, 0.03, 2.0, Strike.of(4).status(MobEffects.BLINDNESS, 4, 0));
+		Moves.sound(p, SoundEvents.SLIME_ATTACK, 0.8);
+		return true;
+	}
+
+	/** Jumps backwards out of a fight, unseen. */
+	public static boolean slipAway(ServerPlayer p) {
+		blindMobs(p, 10.0);
+		Moves.dash(p, forward(p, -1.4, 0.4), ParticleTypes.SQUID_INK, Strike.of(0));
+		Moves.buff(p, MobEffects.INVISIBILITY, 5, 0);
+		Moves.sound(p, SoundEvents.GENERIC_SPLASH, 0.7);
+		return true;
+	}
+
+	public static boolean spilledSea(ServerPlayer p) {
+		Moves.zone(p, Targeting.aim(p, 18.0), 6.0, 5, 0.0, ParticleTypes.GLOW_SQUID_INK, Strike.of(2)
+				.status(MobEffects.SLOWNESS, 2, 2).status(MobEffects.BLINDNESS, 2, 0));
+		Moves.sound(p, SoundEvents.GENERIC_SPLASH, 0.4);
+		return true;
+	}
+
+	// ---- Pepper: hot and fast ----
+
+	public static boolean hotBreath(ServerPlayer p) {
+		Moves.beam(p, 7.0, 1.6, ParticleTypes.SMALL_FLAME, Strike.of(5).fire(6));
+		Moves.sound(p, SoundEvents.FIRECHARGE_USE, 1.6);
+		return true;
+	}
+
+	public static boolean spiceRush(ServerPlayer p) {
+		Moves.buff(p, MobEffects.SPEED, 7, 3);
+		Moves.buff(p, MobEffects.STRENGTH, 7, 0);
+		Moves.sound(p, SoundEvents.LAVA_POP, 1.6);
+		return true;
+	}
+
+	public static boolean fever(ServerPlayer p) {
+		Moves.nova(p, p.position(), 6.0, ParticleTypes.SMALL_FLAME, Strike.of(5).fire(5)
+				.status(MobEffects.NAUSEA, 6, 0).status(MobEffects.HUNGER, 8, 2));
+		Moves.sound(p, SoundEvents.LAVA_EXTINGUISH, 1.4);
+		return true;
+	}
+
+	// ---- Anchor: nobody leaves ----
+
+	public static boolean chainHaul(ServerPlayer p) {
+		Moves.beam(p, 22.0, 0.7, ParticleTypes.WAX_OFF, Strike.of(6).push(-2.2, 0.4).status(MobEffects.SLOWNESS, 3, 2));
+		Moves.sound(p, SoundEvents.ANVIL_LAND, 1.2);
+		return true;
+	}
+
+	public static boolean moored(ServerPlayer p) {
+		Moves.buff(p, MobEffects.RESISTANCE, 4, 3);
+		Moves.buff(p, MobEffects.SLOWNESS, 4, 3);
+		p.heal(6.0F);
+		Moves.sound(p, SoundEvents.ANVIL_LAND, 0.4);
+		return true;
+	}
+
+	public static boolean shipwreck(ServerPlayer p) {
+		Vec3 spot = Targeting.aim(p, 22.0);
+		Targeting.drawLine(p.level(), ParticleTypes.WAX_OFF, spot.add(0.0, 12.0, 0.0), spot, 0.3, 0.3);
+		Moves.nova(p, spot, 6.0, ParticleTypes.SPLASH, Strike.of(10).status(MobEffects.SLOWNESS, 5, 3));
+		Moves.sound(p, SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.6);
+		return true;
+	}
+
+	// ---- Moth: drawn to light ----
+
+	public static boolean dustCloud(ServerPlayer p) {
+		Moves.zone(p, Targeting.aim(p, 16.0), 5.0, 4, 0.0, ParticleTypes.WHITE_ASH, Strike.of(2)
+				.status(MobEffects.WEAKNESS, 4, 1).status(MobEffects.BLINDNESS, 2, 0));
+		Moves.sound(p, SoundEvents.PHANTOM_SWOOP, 1.6);
+		return true;
+	}
+
+	public static boolean nightFlight(ServerPlayer p) {
+		Moves.sound(p, SoundEvents.PHANTOM_SWOOP, 1.2);
+		return hover(p);
+	}
+
+	/** Flies straight to the nearest enemy, however they are hiding. */
+	public static boolean drawnToFlame(ServerPlayer p) {
+		LivingEntity target = Moves.closest(Targeting.inSphere(p, p.level(), p.position(), 20.0), p.position());
+
+		if (target == null || !Moves.moveTo(p, target.position().add(0.0, 0.1, 0.0), ParticleTypes.WHITE_ASH)) {
+			return false;
+		}
+
+		Strike.of(9).status(MobEffects.GLOWING, 6, 0).apply(p, target, p.position());
+		Moves.sound(p, SoundEvents.PHANTOM_SWOOP, 0.8);
+		return true;
+	}
+
+	// ---- Bell: calm and silence ----
+
+	public static boolean toll(ServerPlayer p) {
+		Moves.shoot(p, p.getLookAngle(), ParticleTypes.NOTE, 0.9, 0.0, 3.5, Strike.of(6).status(MobEffects.WEAKNESS, 4, 0));
+		Moves.sound(p, SoundEvents.BELL_BLOCK, 1.0);
+		return true;
+	}
+
+	/** Removes every effect, good or bad. The roster's own effects return within two seconds. */
+	public static boolean clearTone(ServerPlayer p) {
+		p.removeAllEffects();
+		p.clearFire();
+		p.heal(6.0F);
+		Moves.burst(p.level(), ParticleTypes.END_ROD, p.position().add(0.0, 1.0, 0.0), 1.0);
+		Moves.sound(p, SoundEvents.BELL_BLOCK, 1.8);
+		return true;
+	}
+
+	public static boolean greatSilence(ServerPlayer p) {
+		blindMobs(p, 11.0);
+		Moves.nova(p, p.position(), 11.0, ParticleTypes.END_ROD, Strike.of(3)
+				.status(MobEffects.WEAKNESS, 6, 2).status(MobEffects.MINING_FATIGUE, 6, 2).status(MobEffects.SLOWNESS, 6, 1));
+		Moves.sound(p, SoundEvents.BELL_BLOCK, 0.4);
+		return true;
+	}
+
+	// ---- Feast: food ----
+
+	public static boolean pieToss(ServerPlayer p) {
+		Moves.shoot(p, p.getLookAngle(), ParticleTypes.POOF, 1.3, 0.04, 1.5, Strike.of(5)
+				.status(MobEffects.BLINDNESS, 2, 0).status(MobEffects.SLOWNESS, 3, 1));
+		Moves.sound(p, SoundEvents.SLIME_ATTACK, 1.6);
+		return true;
+	}
+
+	public static boolean secondHelping(ServerPlayer p) {
+		Moves.healAround(p, 6.0, 6.0F, ParticleTypes.HEART);
+		Moves.buff(p, MobEffects.ABSORPTION, 15, 1);
+		p.getFoodData().eat(8, 0.8F);
+		Moves.sound(p, SoundEvents.PLAYER_LEVELUP, 1.6);
+		return true;
+	}
+
+	public static boolean foodFight(ServerPlayer p) {
+		ActiveEffects.run(p, age -> {
+			if (age % 4 == 0) {
+				Vec3 wobble = new Vec3(p.getRandom().nextDouble() - 0.5, p.getRandom().nextDouble() * 0.3,
+						p.getRandom().nextDouble() - 0.5).scale(0.4);
+				Moves.shoot(p, p.getLookAngle().add(wobble), ParticleTypes.POOF, 1.2, 0.04, 1.8, Strike.of(5).push(0.5, 0.3));
+				Moves.sound(p, SoundEvents.SLIME_JUMP, 1.0 + p.getRandom().nextDouble());
+			}
+
+			return age < 40;
+		});
+		return true;
+	}
+
+	// ---- Leech: health for power ----
+
+	public static boolean drain(ServerPlayer p) {
+		int hits = Moves.beam(p, 8.0, 1.0, ParticleTypes.DAMAGE_INDICATOR, Strike.of(6));
+		p.heal(Math.min(9.0F, hits * 3.0F));
+		Moves.sound(p, SoundEvents.SPIDER_AMBIENT, 0.8);
+		return true;
+	}
+
+	/** Costs three hearts, and never the last ones. */
+	public static boolean bloodPact(ServerPlayer p) {
+		if (p.getHealth() <= 8.0F) {
+			return false;
+		}
+
+		p.setHealth(p.getHealth() - 6.0F);
+		Moves.buff(p, MobEffects.STRENGTH, 10, 2);
+		Moves.buff(p, MobEffects.SPEED, 10, 1);
+		Moves.burst(p.level(), ParticleTypes.DAMAGE_INDICATOR, p.position().add(0.0, 1.0, 0.0), 1.0);
+		Moves.sound(p, SoundEvents.RAVAGER_ROAR, 0.7);
+		return true;
+	}
+
+	public static boolean badHarvest(ServerPlayer p) {
+		int hits = Moves.nova(p, p.position(), 7.0, ParticleTypes.DAMAGE_INDICATOR, Strike.of(5).status(MobEffects.WITHER, 5, 1));
+		p.heal(Math.min(12.0F, hits * 3.0F));
+		Moves.sound(p, SoundEvents.WITHER_SHOOT, 0.7);
+		return true;
+	}
+
+	// ---- Puppet: control ----
+
+	public static boolean strings(ServerPlayer p) {
+		Moves.beam(p, 24.0, 0.7, ParticleTypes.ITEM_COBWEB, Strike.of(6).status(MobEffects.LEVITATION, 2, 2));
+		Moves.sound(p, SoundEvents.SPIDER_AMBIENT, 1.8);
+		return true;
+	}
+
+	/** Leaves a puff of cloth behind while the player reappears somewhere ahead, unseen. */
+	public static boolean understudy(ServerPlayer p) {
+		if (!Moves.blink(p, 12.0, ParticleTypes.POOF)) {
+			return false;
+		}
+
+		blindMobs(p, 20.0);
+		Moves.buff(p, MobEffects.INVISIBILITY, 6, 0);
+		Moves.sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.6);
+		return true;
+	}
+
+	/** Turns nearby mobs against each other. Players just take the damage. */
+	public static boolean puppetShow(ServerPlayer p) {
+		List<LivingEntity> targets = Targeting.inSphere(p, p.level(), p.position(), 14.0);
+
+		if (targets.isEmpty()) {
+			return false;
+		}
+
+		for (int i = 0; i < targets.size(); i++) {
+			LivingEntity target = targets.get(i);
+			LivingEntity next = targets.get((i + 1) % targets.size());
+			Strike.of(5).status(MobEffects.GLOWING, 6, 0).apply(p, target, p.position());
+			Targeting.drawLine(p.level(), ParticleTypes.ITEM_COBWEB, target.position().add(0.0, 6.0, 0.0),
+					target.position().add(0.0, 1.0, 0.0), 0.4, 0.0);
+
+			if (target instanceof Mob mob) {
+				mob.setTarget(next == target ? null : next);
+			}
+		}
+
+		Moves.sound(p, SoundEvents.EVOKER_CAST_SPELL, 0.8);
+		return true;
+	}
+
+	// ---- Eclipse: dark, then bright ----
+
+	public static boolean crescent(ServerPlayer p) {
+		Moves.volley(p, 3, 14.0, ParticleTypes.WITCH, 1.5, 0.0, 2.0, Strike.of(7));
+		Moves.sound(p, SoundEvents.PHANTOM_SWOOP, 0.5);
+		return true;
+	}
+
+	public static boolean umbraWalk(ServerPlayer p) {
+		if (!Moves.blink(p, 18.0, ParticleTypes.WITCH)) {
+			return false;
+		}
+
+		Moves.buff(p, MobEffects.INVISIBILITY, 3, 0);
+		Moves.buff(p, MobEffects.STRENGTH, 5, 1);
+		Moves.sound(p, SoundEvents.ENDERMAN_TELEPORT, 1.4);
+		return true;
+	}
+
+	public static boolean totality(ServerPlayer p) {
+		Vec3 center = Targeting.aim(p, 20.0);
+		Moves.zone(p, center, 8.0, 3, 0.0, ParticleTypes.WITCH, Strike.of(2).status(MobEffects.DARKNESS, 4, 0));
+		ActiveEffects.run(p, age -> {
+			if (age < 65) {
+				return true;
+			}
+
+			Moves.nova(p, center, 9.0, ParticleTypes.END_ROD, Strike.of(12).fire(3).status(MobEffects.GLOWING, 6, 0));
+			Moves.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.6);
+			return false;
+		});
+		return true;
+	}
+
+	// ---- Totem: old spirits ----
+
+	public static boolean carvedCharge(ServerPlayer p) {
+		Moves.dash(p, forward(p, 1.9, 0.2), ParticleTypes.TOTEM_OF_UNDYING, Strike.of(9).push(1.2, 0.5));
+		Moves.sound(p, SoundEvents.RAVAGER_ROAR, 1.3);
+		return true;
+	}
+
+	public static boolean spiritWard(ServerPlayer p) {
+		Moves.buff(p, MobEffects.ABSORPTION, 12, 3);
+		Moves.buff(p, MobEffects.RESISTANCE, 12, 1);
+		Moves.buff(p, MobEffects.FIRE_RESISTANCE, 12, 0);
+		Moves.sound(p, SoundEvents.TOTEM_USE, 1.2);
+		return true;
+	}
+
+	/** Four pulses that follow the player: each hurts enemies and heals the player. */
+	public static boolean ancestors(ServerPlayer p) {
+		ActiveEffects.run(p, age -> {
+			if (age % 25 == 0) {
+				Moves.nova(p, p.position(), 7.0, ParticleTypes.TOTEM_OF_UNDYING, Strike.of(5).push(0.6, 0.3));
+				p.heal(3.0F);
+				Moves.sound(p, SoundEvents.TOTEM_USE, 0.8 + age / 100.0);
+			}
+
+			return age < 99;
+		});
+		return true;
+	}
+
+	// ---- Paradox: things that already happened ----
+
+	/** The second, bigger hit arrives after a moment, wherever the target has gone. */
+	public static boolean causeAndEffect(ServerPlayer p) {
+		Vec3 eye = p.getEyePosition();
+		List<LivingEntity> targets = Targeting.inLine(p, eye, Targeting.aim(p, 28.0), 0.6);
+		Moves.beam(p, 28.0, 0.6, ParticleTypes.ENCHANT, Strike.of(4));
+		ActiveEffects.run(p, age -> {
+			if (age < 30) {
+				return true;
+			}
+
+			for (LivingEntity target : targets) {
+				if (target.level() == p.level() && Targeting.canHit(p, target)) {
+					Moves.burst(p.level(), ParticleTypes.EXPLOSION, target.position().add(0.0, 1.0, 0.0), 0.2);
+					Strike.of(14).push(0.4, 0.6).apply(p, target, p.position());
+				}
+			}
+
+			return false;
+		});
+		Moves.sound(p, SoundEvents.EVOKER_CAST_SPELL, 1.4);
+		return true;
+	}
+
+	/** Vanishes to a random spot nearby and leaves a blast where the player was. */
+	public static boolean elsewhere(ServerPlayer p) {
+		Vec3 start = p.position();
+
+		for (int attempt = 0; attempt < 24; attempt++) {
+			double angle = p.getRandom().nextDouble() * Math.PI * 2.0;
+			double distance = 8.0 + p.getRandom().nextDouble() * 8.0;
+			Vec3 spot = start.add(Math.cos(angle) * distance, attempt % 6, Math.sin(angle) * distance);
+
+			if (Moves.moveTo(p, spot, ParticleTypes.REVERSE_PORTAL)) {
+				Moves.nova(p, start, 5.0, ParticleTypes.ENCHANT, Strike.of(8).push(0.9, 0.4));
+				Moves.sound(p, SoundEvents.CHORUS_FRUIT_TELEPORT, 1.6);
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** Takes a third of each target's current health, so it is strongest at the start of a fight. */
+	public static boolean unmake(ServerPlayer p) {
+		for (LivingEntity target : Targeting.inSphere(p, p.level(), p.position(), 9.0)) {
+			Strike.of(Math.min(30.0, 4.0 + target.getHealth() / 3.0)).apply(p, target, p.position());
+			Targeting.push(target, Vec3.ZERO);
+		}
+
+		Moves.nova(p, p.position(), 9.0, ParticleTypes.ENCHANT, Strike.of(0).status(MobEffects.SLOWNESS, 3, 3));
+		Moves.sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.5);
+		return true;
+	}
+
+	// ---- Titan: size ----
+
+	/** A shockwave that walks forward along the ground. */
+	public static boolean giantStep(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		Vec3 flat = new Vec3(look.x, 0.0, look.z);
+		Vec3 direction = flat.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : flat.normalize();
+		Vec3 start = p.position();
+		ActiveEffects.run(p, age -> {
+			if (age % 4 == 0) {
+				Moves.nova(p, start.add(direction.scale(3.0 + age * 0.75)), 3.0, ParticleTypes.EXPLOSION, Strike.of(9).push(0.3, 0.7));
+				Moves.sound(p, SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.7);
+			}
+
+			return age < 20;
+		});
+		return true;
+	}
+
+	public static boolean mountainLeap(ServerPlayer p) {
+		Moves.dash(p, forward(p, 1.0, 1.6), ParticleTypes.POOF, Strike.of(0));
+		ActiveEffects.run(p, age -> {
+			if (age > 5 && p.onGround()) {
+				Moves.nova(p, p.position(), 8.0, ParticleTypes.EXPLOSION, Strike.of(13).push(1.2, 0.7));
+				Moves.sound(p, SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.5);
+				return false;
+			}
+
+			return age < 100;
+		});
+		return true;
+	}
+
+	public static boolean earthshaker(ServerPlayer p) {
+		Moves.nova(p, p.position(), 14.0, ParticleTypes.POOF, Strike.of(16).push(0.3, 1.0).status(MobEffects.SLOWNESS, 4, 2));
+		Moves.sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.4);
+		return true;
+	}
+
 	// ---- God ----
 
 	public static boolean smite(ServerPlayer p) {

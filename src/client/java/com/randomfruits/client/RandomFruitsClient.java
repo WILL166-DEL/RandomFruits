@@ -13,16 +13,19 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.randomfruits.RandomFruitsMod;
 import com.randomfruits.network.AbilityPayload;
 
-/** Registers the Z, X and C keys and reports presses to the server. */
+/** Registers the ability and roster keys and reports presses to the server. */
 public final class RandomFruitsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		KeyMapping.Category category = KeyMapping.Category.register(RandomFruitsMod.id("abilities"));
 
+		// The position in this array is the slot number sent to the server.
 		KeyMapping[] keys = {
 				key("ability_z", InputConstants.KEY_Z, category),
 				key("ability_x", InputConstants.KEY_X, category),
-				key("ability_c", InputConstants.KEY_C, category)
+				key("ability_c", InputConstants.KEY_C, category),
+				key("switch_power", InputConstants.KEY_V, category),
+				key("list_powers", InputConstants.KEY_K, category)
 		};
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
