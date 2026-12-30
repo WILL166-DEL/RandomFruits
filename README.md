@@ -1,7 +1,7 @@
 # Random Fruits
 
-A Fabric mod for Minecraft 26.4.x. Every block and mob drops a random item, rare fruits give you
-elemental powers, and every 30 minutes a deathmatch pulls everyone into a shrinking arena.
+A Fabric mod for Minecraft 26.4.x. Every block and mob drops a random item, 25 fruits give you
+powers, a God Fruit is hidden in every world, and every 30 minutes a deathmatch pulls everyone into a shrinking arena.
 
 ## What you need
 
@@ -10,7 +10,7 @@ elemental powers, and every 30 minutes a deathmatch pulls everyone into a shrink
 | Minecraft Java Edition | 26.4.1 | |
 | Fabric Loader | 0.20.1 or newer | Server and every player |
 | [Fabric API](https://modrinth.com/mod/fabric-api) | The version for 26.4.1 | `mods/` folder: server and every player |
-| Random Fruits | `randomfruits-1.1.0.jar` | `mods/` folder: server and every player |
+| Random Fruits | `randomfruits-1.2.0.jar` | `mods/` folder: server and every player |
 | Java | 25 or newer | Server and every player |
 
 **Fabric API is the only other mod you need.** The mod will not start without it. You do not need any
@@ -21,7 +21,7 @@ Items from other mods are optional. If you install any, their items join the ran
 ## Install
 
 1. Install Fabric Loader for Minecraft 26.4.1.
-2. Put the Fabric API jar and `randomfruits-1.1.0.jar` in the `mods/` folder. Do not use the jar ending
+2. Put the Fabric API jar and `randomfruits-1.2.0.jar` in the `mods/` folder. Do not use the jar ending
    in `-sources`, and delete any older Random Fruits jar.
 3. Start the game or server.
 
@@ -51,23 +51,43 @@ or killed the mob yourself.
 
 ### 2. Fruit powers
 
-Get a fruit with one of these commands, then eat it:
+Get any fruit with this command, then eat it. Replace `frost` with a name from the table, in lowercase:
 
 ```
-/give @s randomfruits:flame_fruit
-/give @s randomfruits:dark_fruit
-/give @s randomfruits:light_fruit
+/give @s randomfruits:frost_fruit
 ```
 
 For something to aim at, use `/summon minecraft:husk`. Husks do not burn in daylight.
 
-| Fruit | Always on | Z | X | C |
-| --- | --- | --- | --- | --- |
-| Flame | Fire resistance | Fire Bullet: exploding shot (2s) | Flame Flight: fly for 8 seconds (20s) | Fire Beam: burns mobs in a line (6s) |
-| Dark | Take less damage | Dark Hole: pulls mobs in (12s) | Shadow Step: teleport up to 10 blocks (3s) | Black Spiral: knocks back and blinds (8s) |
-| Light | Speed | Light Ray: piercing beam (2.5s) | Light Flight: dash for 3 seconds (10s) | None |
+| Fruit | Rarity | Always on | Z | X | C |
+| --- | --- | --- | --- | --- | --- |
+| Flame | Uncommon | Fire resistance | Fire Bullet | Flame Flight | Fire Beam |
+| Dark | Mythical | Take less damage | Dark Hole | Shadow Step | Black Spiral |
+| Light | Legendary | Move much faster | Light Ray | Light Flight | None |
+| Tide | Uncommon | Breathe underwater | Water Lance | Crest Ride | Undertow |
+| Stone | Uncommon | Take less damage | Boulder Toss | Bedrock Skin | Ground Breaker |
+| Gale | Uncommon | Move faster, no fall damage | Air Blade | Updraft | Whirlwind |
+| Spore | Uncommon | A little extra luck | Spore Pod | Mushroom Hop | Rot Garden |
+| Honey | Uncommon | Slow regeneration | Sticky Glob | Sugar Rush | Angry Swarm |
+| Gilded | Uncommon | Extra luck, mine faster | Coin Toss | Golden Guard | Payday |
+| Bounce | Uncommon | Jump higher, no fall damage | Rubber Shot | Super Jump | Belly Flop |
+| Frost | Rare | Move faster | Icicle Fan | Black Ice Slide | Deep Winter |
+| Bloom | Rare | Slow regeneration | Thorn Fan | Petal Mend | Root Snare |
+| Caldera | Rare | Fire resistance | Slag Lob | Vent Leap | Ashfall |
+| Echo | Rare | Attack and mine faster | Double Note | Tempo | Encore |
+| Mirror | Rare | Move faster | Shard Spray | Trade Places | Silver Shell |
+| Howl | Rare | Stronger attacks | Pounce | War Howl | Triple Rend |
+| Magnet | Rare | Take less damage | Rail Spike | Grapple | Polarity |
+| Dice | Rare | A lot of extra luck | Loaded Shot | House Rules | All In |
+| Storm | Legendary | Move much faster | Forked Bolt | Spark Jump | Thunderhead |
+| Comet | Legendary | Fire resistance, no fall damage | Star Shower | Comet Ride | Last Light |
+| Wraith | Legendary | Move faster | Soul Sip | Fade | Dread |
+| Aurora | Legendary | Slow regeneration | Ribbon | Sky Walk | Dawn |
+| Orbit | Mythical | Jump higher, no fall damage | Press Down | Weightless | Moonfall |
+| Clockwork | Mythical | Mine and move faster | Lost Second | Rewind | Stopped Clock |
+| Rift | Mythical | Take less damage, no fall damage | Rift Lance | Far Step | Scatter |
 
-The time in brackets is the cooldown.
+Hold the mouse over a fruit in your inventory to see its powers. Cooldowns show above the hotbar.
 
 Also check that:
 
@@ -75,14 +95,31 @@ Also check that:
 - Eating a second fruit replaces the first.
 - Your fruit is still active after you leave the world and rejoin.
 
-### 3. Deathmatch on your own
+### 3. The God Fruit
+
+Every world secretly picks one kind of block out of 35, such as amethyst, clay or glowstone. The first
+player to break one in Survival finds the only God Fruit, and the whole server is told. It never appears
+as a random drop.
+
+1. Run `/godfruit reveal` to see the hiding place.
+2. Break that kind of block in Survival. A glowing God Fruit drops.
+3. Eat it. Nothing can hurt you except the void and `/kill`, and you can fly by double-tapping jump.
+4. Try Z (Smite), X (Omnipresence, a long teleport) and C (Judgement, which hits everything nearby).
+5. Run `/godfruit hide` to hide a new one.
+
+Or skip the search with `/give @s randomfruits:god_fruit`.
+
+**During a deathmatch a god can be hurt, cannot fly and deals a quarter of the damage**, so other
+players can still win.
+
+### 4. Deathmatch on your own
 
 1. Run `/deathmatch`. It shows the time until the next match.
 2. Run `/deathmatch start`. You are moved to the arena and nothing can hurt you for 15 seconds.
 3. Watch the bar at the top. The border shrinks from 150 to 6 blocks over 5 minutes.
 4. Run `/deathmatch stop`. You return to where you were.
 
-### 4. Deathmatch with friends
+### 5. Deathmatch with friends
 
 This needs at least two players and PvP turned on.
 
@@ -104,6 +141,9 @@ players are online. Set `arenaShrinkSeconds` to `30` for a faster border.
 | `/randomdrops mode chaotic` | Every drop is random (default) | Operators |
 | `/randomdrops mode off` | Normal Minecraft drops | Operators |
 | `/randomdrops reshuffle` | Makes a new shuffled table | Operators |
+| `/godfruit` | Shows whether the God Fruit is still hidden | Everyone |
+| `/godfruit reveal` | Shows the secret block | Operators |
+| `/godfruit hide` | Hides a new God Fruit in a new block | Operators |
 | `/deathmatch` | Shows the time until the next match | Everyone |
 | `/deathmatch start` | Starts a match now | Operators |
 | `/deathmatch stop` | Ends the match and sends everyone back | Operators |
@@ -120,6 +160,7 @@ changing it.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `fruitChance` | `0.05` | Chance of a fruit per drop (0.05 is 5%) |
+| `uncommonFruitWeight`, `rareFruitWeight`, `legendaryFruitWeight`, `mythicalFruitWeight` | `50`, `30`, `14`, `6` | How often each fruit rarity comes up |
 | `rareChance` | `0.02` | Chance of a powerful item when the drop is not a fruit |
 | `uncommonChance` | `0.18` | Chance of an uncommon item when the drop is not a fruit |
 | `deathmatchEnabled` | `true` | Turns the automatic timer on or off |
