@@ -31,10 +31,11 @@ public final class ModConfig {
 	/** How often a tool, weapon or piece of armor arrives enchanted. */
 	public double enchantedGearChance = 0.35;
 
-	/** Relative weights used once a fruit has been rolled. */
-	public int flameFruitWeight = 60;
-	public int lightFruitWeight = 30;
-	public int darkFruitWeight = 10;
+	/** Relative weights of each fruit rarity, used once a fruit has been rolled. */
+	public int uncommonFruitWeight = 50;
+	public int rareFruitWeight = 30;
+	public int legendaryFruitWeight = 14;
+	public int mythicalFruitWeight = 6;
 
 	/** Show the fruit name and cooldowns above the hotbar. */
 	public boolean showCooldownHud = true;
@@ -110,9 +111,10 @@ public final class ModConfig {
 		rareChance = clampChance(rareChance);
 		uncommonChance = clampChance(uncommonChance);
 		enchantedGearChance = clampChance(enchantedGearChance);
-		flameFruitWeight = Math.max(0, flameFruitWeight);
-		lightFruitWeight = Math.max(0, lightFruitWeight);
-		darkFruitWeight = Math.max(0, darkFruitWeight);
+		uncommonFruitWeight = clamp(uncommonFruitWeight, 0, 10000);
+		rareFruitWeight = clamp(rareFruitWeight, 0, 10000);
+		legendaryFruitWeight = clamp(legendaryFruitWeight, 0, 10000);
+		mythicalFruitWeight = clamp(mythicalFruitWeight, 0, 10000);
 		deathmatchMinutes = clamp(deathmatchMinutes, 1, 1440);
 		arenaStartSize = clamp(arenaStartSize, 20, 1000);
 		arenaEndSize = clamp(arenaEndSize, 2, arenaStartSize - 1);

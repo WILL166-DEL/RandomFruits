@@ -50,7 +50,7 @@ public final class FruitItems {
 				.setId(key)
 				.stacksTo(1)
 				.fireResistant()
-				.rarity(type.rarity())
+				.rarity(type.tier().rarity())
 				.food(new FoodProperties.Builder().nutrition(4).saturationModifier(0.6F).alwaysEdible().build())
 				.component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
 				.component(DataComponents.LORE, new ItemLore(tooltip(type)));
@@ -60,7 +60,7 @@ public final class FruitItems {
 
 	private static List<Component> tooltip(FruitType type) {
 		List<Component> lines = new ArrayList<>();
-		lines.add(Component.translatable("tooltip.randomfruits.rarity." + type.rarityTag())
+		lines.add(Component.translatable("tooltip.randomfruits.rarity." + type.tier().tag())
 				.withStyle(style -> style.withColor(type.color()).withBold(true).withItalic(false)));
 		lines.add(Component.translatable("tooltip.randomfruits." + type.id() + ".passive")
 				.withStyle(style -> style.withColor(ChatFormatting.GREEN).withItalic(false)));

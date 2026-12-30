@@ -11,16 +11,19 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.phys.Vec3;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 
 import com.randomfruits.RandomFruitsMod;
 import com.randomfruits.ability.FruitAbilities;
 import com.randomfruits.config.ModConfig;
+import com.randomfruits.deathmatch.Deathmatch;
 
 /** Server-side owner of every player's fruit, cooldowns, passive effects, flight and HUD. */
 public final class FruitManager {
@@ -38,6 +41,36 @@ public final class FruitManager {
 
 	/** Loads this class so the attachment type is registered during mod start-up. */
 	public static void init() {
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			if (!(entity instanceof ServerPlayer player)) {
+				return true;
+			}
+
+			// The void and /kill still work, so a god can never get stuck.
+			if (isGod(player) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+				return false;
+			}
+
+			FruitType type = state(player).fruit();
+			return type == null || !type.fallProof() || !source.is(DamageTypeTags.IS_FALL);
+		});
+		ServerPlayerEvents.LEAVE.register(FruitAbilities::forget);
+	}
+
+	/** Gods are mortal during a deathmatch; otherwise nobody else could ever win one. */
+	public static boolean isGod(ServerPlayer player) {
+		return state(player).fruit() == FruitType.GOD && !Deathmatch.isContestant(player);
+	}
+
+	public static float damageScale(ServerPlayer player) {
+		return state(player).fruit() == FruitType.GOD && Deathmatch.isContestant(player) ? 0.25F : 1.0F;
+	}
+
+	/** Takes away a god's endless flight, for a match or when the power is replaced. */
+	public static void grounded(ServerPlayer player) {
+		if (state(player).fruit() == FruitType.GOD) {
+			setFlightAllowed(player, false);
+		}
 	}
 
 	public static FruitState state(ServerPlayer player) {
@@ -60,6 +93,8 @@ public final class FruitManager {
 			setFlightAllowed(player, false);
 		}
 
+		grounded(player);
+		FruitAbilities.forget(player);
 		save(player, old.withFruit(type));
 		applyPassive(player, type);
 
@@ -99,7 +134,7 @@ public final class FruitManager {
 			return;
 		}
 
-		if (FruitAbilities.use(player, type, slot)) {
+		if (type.ability(slot).action().test(player)) {
 			// Read the state again: starting a flight has just changed it.
 			save(player, state(player).withReadyAt(slot, now + type.cooldown(slot)));
 		}
@@ -154,6 +189,14 @@ public final class FruitManager {
 				tickFlight(player, state, type, now);
 			}
 
+			if (type == FruitType.GOD && isGod(player) && !player.getAbilities().mayfly) {
+				setFlightAllowed(player, true);
+			}
+
+			if (type == FruitType.CLOCKWORK && player.tickCount % 10 == 0) {
+				FruitAbilities.remember(player);
+			}
+
 			if (player.tickCount % PASSIVE_INTERVAL == 0) {
 				applyPassive(player, type);
 			}
@@ -168,7 +211,7 @@ public final class FruitManager {
 		long left = state.flightEndsAt() - now;
 
 		// The upper bound guards against a world clock that was moved backwards.
-		if (left <= 0L || left > FruitAbilities.FLAME_FLIGHT_TICKS) {
+		if (left <= 0L || left > FruitAbilities.LONG_FLIGHT_TICKS) {
 			cancelFlight(player);
 			player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, true, false, true));
 			return;
@@ -181,30 +224,24 @@ public final class FruitManager {
 
 		ServerLevel level = player.level();
 
-		if (type == FruitType.FLAME) {
-			level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 0.1, player.getZ(),
-					4, 0.2, 0.1, 0.2, 0.02);
-			level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY(), player.getZ(),
-					1, 0.2, 0.1, 0.2, 0.01);
-		} else if (type == FruitType.LIGHT) {
-			Vec3 velocity = player.getLookAngle().scale(LIGHT_FLIGHT_SPEED);
-			player.setDeltaMovement(velocity);
+		if (type.flightTrail() != null) {
+			level.sendParticles(type.flightTrail(), player.getX(), player.getY() + 0.3, player.getZ(),
+					4, 0.2, 0.2, 0.2, 0.02);
+		}
+
+		if (type.fliesForward()) {
+			player.setDeltaMovement(player.getLookAngle().scale(LIGHT_FLIGHT_SPEED));
 			player.syncVelocity = true;
-			level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 0.9, player.getZ(),
-					5, 0.2, 0.4, 0.2, 0.02);
 		}
 	}
 
 	private static void applyPassive(ServerPlayer player, FruitType type) {
-		player.addEffect(switch (type) {
-			case FLAME -> passive(MobEffects.FIRE_RESISTANCE, 0);
-			case DARK -> passive(MobEffects.RESISTANCE, 0);
-			case LIGHT -> passive(MobEffects.SPEED, 1);
-		});
-	}
+		boolean mortalGod = type == FruitType.GOD && !isGod(player);
 
-	private static MobEffectInstance passive(net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect, int amplifier) {
-		return new MobEffectInstance(effect, PASSIVE_DURATION, amplifier, true, false, true);
+		for (FruitType.Passive passive : type.passives()) {
+			player.addEffect(new MobEffectInstance(passive.effect(), PASSIVE_DURATION,
+					mortalGod ? 0 : passive.amplifier(), true, false, true));
+		}
 	}
 
 	private static Component hud(FruitState state, FruitType type, long now) {

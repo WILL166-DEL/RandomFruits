@@ -13,8 +13,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.randomfruits.ability.DarkVortex;
+import com.randomfruits.ability.ActiveEffects;
 import com.randomfruits.command.DeathmatchCommand;
+import com.randomfruits.command.GodFruitCommand;
 import com.randomfruits.command.RandomDropsCommand;
 import com.randomfruits.config.ModConfig;
 import com.randomfruits.deathmatch.Deathmatch;
@@ -23,6 +24,7 @@ import com.randomfruits.drops.RandomDropEvents;
 import com.randomfruits.drops.RandomDropTable;
 import com.randomfruits.fruit.FruitItems;
 import com.randomfruits.fruit.FruitManager;
+import com.randomfruits.god.GodFruit;
 import com.randomfruits.network.AbilityPayload;
 
 public final class RandomFruitsMod implements ModInitializer {
@@ -49,17 +51,19 @@ public final class RandomFruitsMod implements ModInitializer {
 				(dispatcher, buildContext, selection) -> {
 					RandomDropsCommand.register(dispatcher);
 					DeathmatchCommand.register(dispatcher);
+					GodFruitCommand.register(dispatcher);
 				});
 
 		RandomDropEvents.register();
 		Deathmatch.register();
+		GodFruit.register();
 
 		ServerLifecycleEvents.SERVER_STARTED.register(RandomDropTable::rebuildPools);
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> DarkVortex.clearAll());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ActiveEffects.clearAll());
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			FruitManager.tick(server);
-			DarkVortex.tickAll();
+			ActiveEffects.tickAll();
 		});
 
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
