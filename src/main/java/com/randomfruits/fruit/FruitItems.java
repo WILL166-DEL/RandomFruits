@@ -73,7 +73,7 @@ public final class FruitItems {
 			}
 		}
 
-		lines.add(Component.translatable("tooltip.randomfruits.replace")
+		lines.add(Component.translatable("tooltip.randomfruits.roster")
 				.withStyle(style -> style.withColor(ChatFormatting.DARK_GRAY).withItalic(true)));
 		return lines;
 	}

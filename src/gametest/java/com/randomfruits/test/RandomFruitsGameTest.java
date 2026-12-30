@@ -1,9 +1,14 @@
 package com.randomfruits.test;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.item.ItemStack;
@@ -23,8 +28,10 @@ import com.randomfruits.drops.DropSettings;
 import com.randomfruits.drops.RandomDropTable;
 import com.randomfruits.fruit.FruitItems;
 import com.randomfruits.fruit.FruitManager;
+import com.randomfruits.fruit.FruitState;
 import com.randomfruits.fruit.FruitType;
 import com.randomfruits.god.GodFruit;
+import com.randomfruits.network.AbilityPayload;
 
 public class RandomFruitsGameTest {
 	@GameTest
@@ -168,11 +175,54 @@ public class RandomFruitsGameTest {
 		float before = husk.getHealth();
 		FruitManager.useAbility(player, 2);
 		helper.assertTrue(husk.getHealth() < before, "Ground Breaker did no damage");
-		helper.assertTrue(FruitManager.state(player).cReadyAt() > 0L, "No cooldown was started");
+		helper.assertTrue(FruitManager.state(player).remaining(FruitType.STONE, 2, server(helper).overworld().getGameTime()) > 0L, "No cooldown was started");
 
 		float after = husk.getHealth();
 		FruitManager.useAbility(player, 2);
 		helper.assertTrue(husk.getHealth() == after, "Ability ignored its cooldown");
+		server(helper).getPlayerList().remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void rosterKeepsEveryPower(GameTestHelper helper) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		helper.assertValueEqual(FruitType.values().length, 40, "number of fruits");
+		helper.assertFalse(FruitManager.select(player, FruitType.FROST), "Selected a power that was never eaten");
+
+		FruitManager.eat(player, FruitType.FROST);
+		FruitManager.eat(player, FruitType.CALDERA);
+		FruitManager.eat(player, FruitType.GALE);
+		helper.assertValueEqual(FruitManager.state(player).fruits().size(), 3, "powers owned");
+		helper.assertTrue(FruitManager.state(player).fruit() == FruitType.GALE, "Newest power is not selected");
+		helper.assertTrue(player.hasEffect(MobEffects.FIRE_RESISTANCE), "An earlier passive was lost");
+
+		// The switch key wraps around to the first power.
+		FruitManager.useAbility(player, AbilityPayload.SWITCH);
+		helper.assertTrue(FruitManager.state(player).fruit() == FruitType.FROST, "Switching did not wrap around");
+
+		// Cooldowns belong to a fruit, so another power is ready while this one recharges.
+		long now = server(helper).overworld().getGameTime();
+		FruitManager.useAbility(player, 0);
+		helper.assertTrue(FruitManager.state(player).remaining(FruitType.FROST, 0, now) > 0L, "No cooldown");
+		helper.assertTrue(FruitManager.state(player).remaining(FruitType.CALDERA, 0, now) == 0L, "Cooldown is shared");
+
+		// Eating a fruit twice selects it and gives the fruit back.
+		ItemStack again = new ItemStack(FruitItems.get(FruitType.CALDERA));
+		ItemStack left = again.finishUsingItem(helper.getLevel(), player);
+		helper.assertValueEqual(left.getCount(), 1, "fruits left");
+		helper.assertTrue(FruitManager.state(player).fruit() == FruitType.CALDERA, "Eating again did not select it");
+
+		// The roster survives saving, and saves from before the roster keep their fruit.
+		JsonElement saved = FruitState.CODEC.encodeStart(JsonOps.INSTANCE, FruitManager.state(player)).getOrThrow();
+		helper.assertTrue(FruitState.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow().equals(FruitManager.state(player)), "Roster changed when saved");
+		FruitState old = FruitState.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"fruit\":\"dark\",\"z_ready_at\":5}")).getOrThrow();
+		helper.assertTrue(old.owns(FruitType.DARK), "Old save lost its fruit");
+
+		FruitManager.showRoster(player);
+		FruitManager.clear(player);
+		helper.assertTrue(FruitManager.state(player).fruits().isEmpty(), "Roster was not cleared");
 		server(helper).getPlayerList().remove(player);
 		helper.succeed();
 	}

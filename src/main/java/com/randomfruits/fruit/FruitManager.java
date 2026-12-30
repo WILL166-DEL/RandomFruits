@@ -1,9 +1,14 @@
 package com.randomfruits.fruit;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -12,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
@@ -24,6 +30,7 @@ import com.randomfruits.RandomFruitsMod;
 import com.randomfruits.ability.FruitAbilities;
 import com.randomfruits.config.ModConfig;
 import com.randomfruits.deathmatch.Deathmatch;
+import com.randomfruits.network.AbilityPayload;
 
 /** Server-side owner of every player's fruit, cooldowns, passive effects, flight and HUD. */
 public final class FruitManager {
@@ -51,24 +58,23 @@ public final class FruitManager {
 				return false;
 			}
 
-			FruitType type = state(player).fruit();
-			return type == null || !type.fallProof() || !source.is(DamageTypeTags.IS_FALL);
+			return !source.is(DamageTypeTags.IS_FALL) || state(player).fruits().stream().noneMatch(FruitType::fallProof);
 		});
 		ServerPlayerEvents.LEAVE.register(FruitAbilities::forget);
 	}
 
 	/** Gods are mortal during a deathmatch; otherwise nobody else could ever win one. */
 	public static boolean isGod(ServerPlayer player) {
-		return state(player).fruit() == FruitType.GOD && !Deathmatch.isContestant(player);
+		return state(player).owns(FruitType.GOD) && !Deathmatch.isContestant(player);
 	}
 
 	public static float damageScale(ServerPlayer player) {
 		return state(player).fruit() == FruitType.GOD && Deathmatch.isContestant(player) ? 0.25F : 1.0F;
 	}
 
-	/** Takes away a god's endless flight, for a match or when the power is replaced. */
+	/** Takes away a god's endless flight, for a match or when the power is removed. */
 	public static void grounded(ServerPlayer player) {
-		if (state(player).fruit() == FruitType.GOD) {
+		if (state(player).owns(FruitType.GOD)) {
 			setFlightAllowed(player, false);
 		}
 	}
@@ -86,37 +92,109 @@ public final class FruitManager {
 		return player.level().getServer().overworld().getGameTime();
 	}
 
+	/** Adds a fruit to the roster and selects it. */
 	public static void eat(ServerPlayer player, FruitType type) {
-		FruitState old = state(player);
-
-		if (old.flightEndsAt() != 0L) {
-			setFlightAllowed(player, false);
-		}
-
-		grounded(player);
-		FruitAbilities.forget(player);
-		save(player, old.withFruit(type));
-		applyPassive(player, type);
+		cancelFlight(player);
+		save(player, state(player).withFruit(type));
+		applyPassives(player);
 
 		ServerLevel level = player.level();
 		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(),
 				40, 0.5, 0.8, 0.5, 0.2);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 0.8F);
+		player.sendSystemMessage(Component.translatable("message.randomfruits.gained",
+				type.displayName(), state(player).fruits().size(), FruitType.values().length));
+	}
 
-		FruitType previous = old.fruit();
-
-		if (previous != null && previous != type) {
-			player.sendSystemMessage(Component.translatable("message.randomfruits.replaced",
-					previous.displayName(), type.displayName()));
-		} else {
-			player.sendSystemMessage(Component.translatable("message.randomfruits.gained", type.displayName()));
+	/** Puts an owned fruit on the ability keys. Returns false if the player does not have it. */
+	public static boolean select(ServerPlayer player, FruitType type) {
+		if (!state(player).owns(type)) {
+			return false;
 		}
+
+		if (state(player).fruit() != type) {
+			// A flight belongs to the fruit that started it.
+			cancelFlight(player);
+			save(player, state(player).withFruit(type));
+			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+					SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.5F, 1.4F);
+		}
+
+		return true;
+	}
+
+	/** Moves through the roster; step is 1 for the next power and -1 for the previous one. */
+	public static void cycle(ServerPlayer player, int step) {
+		List<FruitType> fruits = state(player).fruits();
+
+		if (!fruits.isEmpty()) {
+			int index = fruits.indexOf(state(player).fruit());
+			select(player, fruits.get(Math.floorMod(index + step, fruits.size())));
+		}
+	}
+
+	/** Lists the roster in chat. Clicking a name selects that power. */
+	public static void showRoster(ServerPlayer player) {
+		FruitState state = state(player);
+		List<FruitType> fruits = state.fruits();
+
+		if (fruits.isEmpty()) {
+			player.sendSystemMessage(Component.translatable("message.randomfruits.roster_empty"));
+			return;
+		}
+
+		MutableComponent list = Component.empty();
+
+		for (FruitType type : fruits) {
+			boolean selected = type == state.fruit();
+			list.append(Component.literal(selected ? "[\u2714 " : "[").append(type.displayName()).append("] ")
+					.withStyle(style -> style.withColor(type.color()).withBold(selected)
+							.withClickEvent(new ClickEvent.RunCommand("/powers use " + type.id()))));
+		}
+
+		player.sendSystemMessage(Component.translatable("message.randomfruits.roster",
+				fruits.size(), FruitType.values().length).withStyle(ChatFormatting.GOLD));
+		player.sendSystemMessage(list);
+	}
+
+	/** Operator help for testing: every fruit at once. */
+	public static void grantAll(ServerPlayer player) {
+		cancelFlight(player);
+		FruitState state = state(player);
+		FruitType selected = state.fruit();
+
+		for (FruitType type : FruitType.values()) {
+			state = state.withFruit(type);
+		}
+
+		save(player, selected == null ? state : state.withFruit(selected));
+	}
+
+	public static void clear(ServerPlayer player) {
+		cancelFlight(player);
+		grounded(player);
+		FruitAbilities.forget(player);
+		save(player, FruitState.NONE);
 	}
 
 	/** Entry point for the network packet. Nothing sent by the client is trusted. */
 	public static void useAbility(ServerPlayer player, int slot) {
-		if (slot < 0 || slot >= FruitType.SLOT_COUNT || !player.isAlive() || player.isSpectator()) {
+		if (!player.isAlive() || player.isSpectator()) {
+			return;
+		}
+
+		if (slot == AbilityPayload.SWITCH) {
+			cycle(player, player.isShiftKeyDown() ? -1 : 1);
+			return;
+		}
+
+		if (slot == AbilityPayload.LIST) {
+			showRoster(player);
+			return;
+		}
+
+		if (slot < 0 || slot >= FruitType.SLOT_COUNT) {
 			return;
 		}
 
@@ -130,13 +208,13 @@ public final class FruitManager {
 		long now = now(player);
 
 		// The HUD already shows the remaining time, so a blocked press needs no message.
-		if (state.remaining(slot, now, type.cooldown(slot)) > 0L) {
+		if (state.remaining(type, slot, now) > 0L) {
 			return;
 		}
 
 		if (type.ability(slot).action().test(player)) {
 			// Read the state again: starting a flight has just changed it.
-			save(player, state(player).withReadyAt(slot, now + type.cooldown(slot)));
+			save(player, state(player).withReadyAt(type, slot, now + type.cooldown(slot)));
 		}
 	}
 
@@ -154,7 +232,11 @@ public final class FruitManager {
 		FruitState state = state(player);
 
 		if (state.flightEndsAt() != 0L) {
-			setFlightAllowed(player, false);
+			// A god keeps flying when a borrowed flight ends.
+			if (!isGod(player)) {
+				setFlightAllowed(player, false);
+			}
+
 			save(player, state.withFlightEndsAt(0L));
 		}
 	}
@@ -189,16 +271,16 @@ public final class FruitManager {
 				tickFlight(player, state, type, now);
 			}
 
-			if (type == FruitType.GOD && isGod(player) && !player.getAbilities().mayfly) {
+			if (isGod(player) && !player.getAbilities().mayfly) {
 				setFlightAllowed(player, true);
 			}
 
-			if (type == FruitType.CLOCKWORK && player.tickCount % 10 == 0) {
+			if (state.owns(FruitType.CLOCKWORK) && player.tickCount % 10 == 0) {
 				FruitAbilities.remember(player);
 			}
 
 			if (player.tickCount % PASSIVE_INTERVAL == 0) {
-				applyPassive(player, type);
+				applyPassives(player);
 			}
 
 			if (ModConfig.get().showCooldownHud && player.tickCount % HUD_INTERVAL == 0) {
@@ -213,7 +295,11 @@ public final class FruitManager {
 		// The upper bound guards against a world clock that was moved backwards.
 		if (left <= 0L || left > FruitAbilities.LONG_FLIGHT_TICKS) {
 			cancelFlight(player);
-			player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, true, false, true));
+
+			if (!isGod(player)) {
+				player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, true, false, true));
+			}
+
 			return;
 		}
 
@@ -235,24 +321,37 @@ public final class FruitManager {
 		}
 	}
 
-	private static void applyPassive(ServerPlayer player, FruitType type) {
-		boolean mortalGod = type == FruitType.GOD && !isGod(player);
+	/** Passive effects of the whole roster stay on. Where fruits share an effect, the strongest counts. */
+	private static void applyPassives(ServerPlayer player) {
+		Map<Holder<MobEffect>, Integer> strongest = new HashMap<>();
 
-		for (FruitType.Passive passive : type.passives()) {
-			player.addEffect(new MobEffectInstance(passive.effect(), PASSIVE_DURATION,
-					mortalGod ? 0 : passive.amplifier(), true, false, true));
+		for (FruitType type : state(player).fruits()) {
+			boolean mortalGod = type == FruitType.GOD && !isGod(player);
+
+			for (FruitType.Passive passive : type.passives()) {
+				strongest.merge(passive.effect(), mortalGod ? 0 : passive.amplifier(), Math::max);
+			}
 		}
+
+		strongest.forEach((effect, amplifier) ->
+				player.addEffect(new MobEffectInstance(effect, PASSIVE_DURATION, amplifier, true, false, true)));
 	}
 
 	private static Component hud(FruitState state, FruitType type, long now) {
 		MutableComponent line = Component.empty().append(type.displayName());
+		List<FruitType> fruits = state.fruits();
+
+		if (fruits.size() > 1) {
+			line.append(Component.literal(" " + (fruits.indexOf(type) + 1) + "/" + fruits.size())
+					.withStyle(ChatFormatting.GRAY));
+		}
 
 		for (int slot = 0; slot < FruitType.SLOT_COUNT; slot++) {
 			if (!type.hasAbility(slot)) {
 				continue;
 			}
 
-			long remaining = state.remaining(slot, now, type.cooldown(slot));
+			long remaining = state.remaining(type, slot, now);
 			String status = remaining <= 0L
 					? "\u2714"
 					: String.format(Locale.ROOT, "%.1fs", remaining / 20.0);

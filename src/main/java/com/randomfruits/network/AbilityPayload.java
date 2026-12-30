@@ -7,8 +7,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import com.randomfruits.RandomFruitsMod;
 
-/** Client to server: ability key pressed. Slot 0 = Z, 1 = X, 2 = C. */
+/** Client to server: a key was pressed. Slots 0 to 2 are the abilities on Z, X and C. */
 public record AbilityPayload(int slot) implements CustomPacketPayload {
+	public static final int SWITCH = 3;
+	public static final int LIST = 4;
+
 	public static final CustomPacketPayload.Type<AbilityPayload> TYPE =
 			new CustomPacketPayload.Type<>(RandomFruitsMod.id("use_ability"));
 

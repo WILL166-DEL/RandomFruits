@@ -1,54 +1,93 @@
 package com.randomfruits.fruit;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import org.jspecify.annotations.Nullable;
 
 /**
- * Everything saved about a player's power. Times are world game times, so they
- * keep their meaning across logouts and server restarts. The record is immutable:
+ * Everything saved about a player's powers: the roster of fruits they have eaten,
+ * which one is selected, and the cooldowns of each. Times are world game times, so
+ * they keep their meaning across logouts and restarts. The record is immutable:
  * every change creates a new one and attaches it to the player.
  */
-public record FruitState(String fruitId, long zReadyAt, long xReadyAt, long cReadyAt, long flightEndsAt) {
-	public static final FruitState NONE = new FruitState("", 0L, 0L, 0L, 0L);
+public record FruitState(String fruitId, List<String> roster, Map<String, Long> readyAt, long flightEndsAt) {
+	public static final FruitState NONE = new FruitState("", List.of(), Map.of(), 0L);
 
 	public static final Codec<FruitState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.STRING.fieldOf("fruit").forGetter(FruitState::fruitId),
-			Codec.LONG.optionalFieldOf("z_ready_at", 0L).forGetter(FruitState::zReadyAt),
-			Codec.LONG.optionalFieldOf("x_ready_at", 0L).forGetter(FruitState::xReadyAt),
-			Codec.LONG.optionalFieldOf("c_ready_at", 0L).forGetter(FruitState::cReadyAt),
+			Codec.STRING.listOf().optionalFieldOf("roster", List.of()).forGetter(FruitState::roster),
+			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("ready_at", Map.of()).forGetter(FruitState::readyAt),
 			Codec.LONG.optionalFieldOf("flight_ends_at", 0L).forGetter(FruitState::flightEndsAt)
 	).apply(instance, FruitState::new));
 
+	public FruitState {
+		// Saves from before the roster existed only name one fruit: keep it.
+		if (roster.isEmpty() && !fruitId.isEmpty()) {
+			roster = List.of(fruitId);
+		}
+
+		roster = List.copyOf(roster);
+		readyAt = Map.copyOf(readyAt);
+	}
+
+	/** The selected fruit, whose abilities are on the keys. */
 	public @Nullable FruitType fruit() {
 		return FruitType.byId(fruitId);
 	}
 
-	/** Cooldowns are kept on purpose, so swapping fruits cannot be used to skip them. */
+	/** Every fruit the player has eaten, in the order they were eaten. */
+	public List<FruitType> fruits() {
+		List<FruitType> fruits = new ArrayList<>();
+
+		for (String id : roster) {
+			FruitType type = FruitType.byId(id);
+
+			if (type != null) {
+				fruits.add(type);
+			}
+		}
+
+		return fruits;
+	}
+
+	public boolean owns(FruitType type) {
+		return roster.contains(type.id());
+	}
+
+	/** Selects a fruit, adding it to the roster if it is new. */
 	public FruitState withFruit(FruitType type) {
-		return new FruitState(type.id(), zReadyAt, xReadyAt, cReadyAt, 0L);
+		List<String> all = new ArrayList<>(roster);
+
+		if (!all.contains(type.id())) {
+			all.add(type.id());
+		}
+
+		return new FruitState(type.id(), all, readyAt, 0L);
 	}
 
 	public FruitState withFlightEndsAt(long time) {
-		return new FruitState(fruitId, zReadyAt, xReadyAt, cReadyAt, time);
+		return new FruitState(fruitId, roster, readyAt, time);
 	}
 
-	public FruitState withReadyAt(int slot, long time) {
-		return new FruitState(fruitId,
-				slot == 0 ? time : zReadyAt,
-				slot == 1 ? time : xReadyAt,
-				slot == 2 ? time : cReadyAt,
-				flightEndsAt);
+	public FruitState withReadyAt(FruitType type, int slot, long time) {
+		Map<String, Long> all = new HashMap<>(readyAt);
+		all.put(key(type, slot), time);
+		return new FruitState(fruitId, roster, all, flightEndsAt);
 	}
 
 	/** Remaining ticks, capped so that rolling the world clock back can never lock an ability. */
-	public long remaining(int slot, long now, int maxCooldown) {
-		long readyAt = switch (slot) {
-			case 0 -> zReadyAt;
-			case 1 -> xReadyAt;
-			default -> cReadyAt;
-		};
-		return Math.max(0L, Math.min(readyAt - now, maxCooldown));
+	public long remaining(FruitType type, int slot, long now) {
+		long ready = readyAt.getOrDefault(key(type, slot), 0L);
+		return Math.max(0L, Math.min(ready - now, type.cooldown(slot)));
+	}
+
+	private static String key(FruitType type, int slot) {
+		return type.id() + "." + slot;
 	}
 }

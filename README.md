@@ -1,7 +1,7 @@
 # Random Fruits
 
-A Fabric mod for Minecraft 26.4.x. Every block and mob drops a random item, 25 fruits give you
-powers, a God Fruit is hidden in every world, and every 30 minutes a deathmatch pulls everyone into a shrinking arena.
+A Fabric mod for Minecraft 26.4.x. Every block and mob drops a random item, 39 fruits give you
+powers that you collect and keep, a God Fruit is hidden in every world, and every 30 minutes a deathmatch pulls everyone into a shrinking arena.
 
 ## What you need
 
@@ -10,7 +10,7 @@ powers, a God Fruit is hidden in every world, and every 30 minutes a deathmatch 
 | Minecraft Java Edition | 26.4.1 | |
 | Fabric Loader | 0.20.1 or newer | Server and every player |
 | [Fabric API](https://modrinth.com/mod/fabric-api) | The version for 26.4.1 | `mods/` folder: server and every player |
-| Random Fruits | `randomfruits-1.2.0.jar` | `mods/` folder: server and every player |
+| Random Fruits | `randomfruits-1.3.0.jar` | `mods/` folder: server and every player |
 | Java | 25 or newer | Server and every player |
 
 **Fabric API is the only other mod you need.** The mod will not start without it. You do not need any
@@ -21,13 +21,14 @@ Items from other mods are optional. If you install any, their items join the ran
 ## Install
 
 1. Install Fabric Loader for Minecraft 26.4.1.
-2. Put the Fabric API jar and `randomfruits-1.2.0.jar` in the `mods/` folder. Do not use the jar ending
+2. Put the Fabric API jar and `randomfruits-1.3.0.jar` in the `mods/` folder. Do not use the jar ending
    in `-sources`, and delete any older Random Fruits jar.
 3. Start the game or server.
 
 To play with friends, the server and every player need the same two jars.
 
-**Mobile launchers:** add on-screen buttons bound to the keys Z, X and C, or the powers cannot be used.
+**Mobile launchers:** add on-screen buttons bound to the keys Z, X, C, V and K. Without V, use `/powers` in chat
+to switch.
 
 ## Test it
 
@@ -62,8 +63,6 @@ For something to aim at, use `/summon minecraft:husk`. Husks do not burn in dayl
 | Fruit | Rarity | Always on | Z | X | C |
 | --- | --- | --- | --- | --- | --- |
 | Flame | Uncommon | Fire resistance | Fire Bullet | Flame Flight | Fire Beam |
-| Dark | Mythical | Take less damage | Dark Hole | Shadow Step | Black Spiral |
-| Light | Legendary | Move much faster | Light Ray | Light Flight | None |
 | Tide | Uncommon | Breathe underwater | Water Lance | Crest Ride | Undertow |
 | Stone | Uncommon | Take less damage | Boulder Toss | Bedrock Skin | Ground Breaker |
 | Gale | Uncommon | Move faster, no fall damage | Air Blade | Updraft | Whirlwind |
@@ -71,6 +70,10 @@ For something to aim at, use `/summon minecraft:husk`. Husks do not burn in dayl
 | Honey | Uncommon | Slow regeneration | Sticky Glob | Sugar Rush | Angry Swarm |
 | Gilded | Uncommon | Extra luck, mine faster | Coin Toss | Golden Guard | Payday |
 | Bounce | Uncommon | Jump higher, no fall damage | Rubber Shot | Super Jump | Belly Flop |
+| Lantern | Uncommon | Mine faster | Lamp Throw | Safe Light | Flashburst |
+| Needle | Uncommon | Move faster | Needle Rain | Pin Cushion | Long Stitch |
+| Ink | Uncommon | Breathe underwater | Ink Blot | Slip Away | Spilled Sea |
+| Pepper | Uncommon | Fire resistance | Hot Breath | Spice Rush | Fever |
 | Frost | Rare | Move faster | Icicle Fan | Black Ice Slide | Deep Winter |
 | Bloom | Rare | Slow regeneration | Thorn Fan | Petal Mend | Root Snare |
 | Caldera | Rare | Fire resistance | Slag Lob | Vent Leap | Ashfall |
@@ -79,23 +82,56 @@ For something to aim at, use `/summon minecraft:husk`. Husks do not burn in dayl
 | Howl | Rare | Stronger attacks | Pounce | War Howl | Triple Rend |
 | Magnet | Rare | Take less damage | Rail Spike | Grapple | Polarity |
 | Dice | Rare | A lot of extra luck | Loaded Shot | House Rules | All In |
+| Anchor | Rare | Take less damage | Chain Haul | Moored | Shipwreck |
+| Moth | Rare | Jump higher, no fall damage | Dust Cloud | Night Flight | Drawn to Flame |
+| Bell | Rare | Take less damage | Toll | Clear Tone | Great Silence |
+| Feast | Rare | Never go hungry | Pie Toss | Second Helping | Food Fight |
+| Leech | Rare | Slow regeneration | Drain | Blood Pact | Bad Harvest |
+| Light | Legendary | Move much faster | Light Ray | Light Flight | None |
 | Storm | Legendary | Move much faster | Forked Bolt | Spark Jump | Thunderhead |
 | Comet | Legendary | Fire resistance, no fall damage | Star Shower | Comet Ride | Last Light |
 | Wraith | Legendary | Move faster | Soul Sip | Fade | Dread |
 | Aurora | Legendary | Slow regeneration | Ribbon | Sky Walk | Dawn |
+| Puppet | Legendary | Move faster | Strings | Understudy | Puppet Show |
+| Eclipse | Legendary | Stronger attacks | Crescent | Umbra Walk | Totality |
+| Totem | Legendary | Take less damage, slow regeneration | Carved Charge | Spirit Ward | Ancestors |
+| Dark | Mythical | Take less damage | Dark Hole | Shadow Step | Black Spiral |
 | Orbit | Mythical | Jump higher, no fall damage | Press Down | Weightless | Moonfall |
 | Clockwork | Mythical | Mine and move faster | Lost Second | Rewind | Stopped Clock |
 | Rift | Mythical | Take less damage, no fall damage | Rift Lance | Far Step | Scatter |
+| Paradox | Mythical | Move much faster, extra luck, no fall damage | Cause and Effect | Elsewhere | Unmake |
+| Titan | Mythical | Much stronger, take less damage, no fall damage | Giant Step | Mountain Leap | Earthshaker |
 
 Hold the mouse over a fruit in your inventory to see its powers. Cooldowns show above the hotbar.
 
 Also check that:
 
 - The fruit name and cooldowns show above the hotbar.
-- Eating a second fruit replaces the first.
-- Your fruit is still active after you leave the world and rejoin.
+- Your powers are still there after you leave the world and rejoin.
 
-### 3. The God Fruit
+### 3. The power roster
+
+Every fruit you eat stays in your roster for good, even after you die.
+
+| Key | What it does |
+| --- | --- |
+| Z, X, C | Use the selected power |
+| V | Switch to the next power (sneak and press V for the previous one) |
+| K | List your powers in chat; click a name to select it |
+
+1. Eat two or three different fruits.
+2. Press V. The name above the hotbar changes, and Z, X and C now use that power.
+3. Press K and click a power to jump straight to it.
+4. Run `/powers all` to get all 40 powers at once for testing, and `/powers clear` to remove them.
+
+Good to know:
+
+- The "always on" effects of every fruit you own work together. If two fruits give the same effect, the
+  stronger one counts.
+- Each power has its own cooldowns, so you can switch while one recharges.
+- Eating a fruit you already own selects it and does not use up the fruit.
+
+### 4. The God Fruit
 
 Every world secretly picks one kind of block out of 35, such as amethyst, clay or glowstone. The first
 player to break one in Survival finds the only God Fruit, and the whole server is told. It never appears
@@ -109,17 +145,17 @@ as a random drop.
 
 Or skip the search with `/give @s randomfruits:god_fruit`.
 
-**During a deathmatch a god can be hurt, cannot fly and deals a quarter of the damage**, so other
+**During a deathmatch a god can be hurt, cannot fly, and the God powers deal a quarter of the damage**, so other
 players can still win.
 
-### 4. Deathmatch on your own
+### 5. Deathmatch on your own
 
 1. Run `/deathmatch`. It shows the time until the next match.
 2. Run `/deathmatch start`. You are moved to the arena and nothing can hurt you for 15 seconds.
 3. Watch the bar at the top. The border shrinks from 150 to 6 blocks over 5 minutes.
 4. Run `/deathmatch stop`. You return to where you were.
 
-### 5. Deathmatch with friends
+### 6. Deathmatch with friends
 
 This needs at least two players and PvP turned on.
 
@@ -141,6 +177,10 @@ players are online. Set `arenaShrinkSeconds` to `30` for a faster border.
 | `/randomdrops mode chaotic` | Every drop is random (default) | Operators |
 | `/randomdrops mode off` | Normal Minecraft drops | Operators |
 | `/randomdrops reshuffle` | Makes a new shuffled table | Operators |
+| `/powers` | Lists your powers; click one to select it | Everyone |
+| `/powers use frost` | Selects a power you own | Everyone |
+| `/powers all` | Gives you every power | Operators |
+| `/powers clear` | Removes all your powers | Operators |
 | `/godfruit` | Shows whether the God Fruit is still hidden | Everyone |
 | `/godfruit reveal` | Shows the secret block | Operators |
 | `/godfruit hide` | Hides a new God Fruit in a new block | Operators |
@@ -176,7 +216,7 @@ changing it.
 | --- | --- |
 | The game says Fabric API is missing | Add the Fabric API jar for 26.4.1 to `mods/` |
 | A friend cannot join | Give them the same two jars and the same Minecraft version |
-| Z, X or C does nothing | Eat a fruit first, then look for "Random Fruits" in the key bind settings |
+| Z, X, C, V or K does nothing | Eat a fruit first, then look for "Random Fruits" in the key bind settings |
 | Commands are not recognized | Turn cheats on, or make yourself an operator |
 | Blocks drop nothing | Switch to Survival with `/gamemode survival` |
 | Players cannot hurt each other | Turn PvP on for the server |
