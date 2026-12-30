@@ -1,0 +1,24 @@
+name: probe
+on: [push]
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: 'microsoft' }
+      - run: |
+          chmod +x gradlew; ./gradlew compileJava -q || true
+          J=$(find ~/.gradle .gradle -name '*.jar' -size +5M | grep -i minecraft | tr '\n' ':')
+          P=net.minecraft; q(){ javap -protected -cp "$J" $P.$1; }
+          echo PROBE_START
+          echo "## particles"; q core.particles.ParticleTypes | grep SimpleParticleType | grep -oE '[A-Z_]+;' | tr '\n' ' '
+          echo; echo "## effects"; q world.effect.MobEffects | grep -oE '[A-Z_]+;' | tr '\n' ' '
+          echo; echo "## bolt"; q world.entity.LightningBolt; q world.entity.EntityType | grep -E 'create|spawn|LIGHTNING'; q world.entity.EntityTypes | grep -E 'LIGHTNING|HUSK|ZOMBIE'
+          echo "## tags"; q tags.DamageTypeTags | grep -E 'BYPASSES|IS_FALL'; q world.damagesource.DamageSource | grep ' is('
+          echo "## item"; q world.entity.item.ItemEntity | grep -iE 'unlimited|age|invul'
+          echo "## living"; q world.entity.LivingEntity | grep -iE 'effect|absorption|isInverted|undead|knockback'
+          echo "## food"; q world.food.FoodData | grep public
+          echo "## sounds"; q sounds.SoundEvents | grep -E ' (TRIDENT_THUNDER|LIGHTNING_BOLT_THUNDER|LIGHTNING_BOLT_IMPACT|GLASS_BREAK|PLAYER_SPLASH_HIGH_SPEED|GENERIC_SPLASH|STONE_BREAK|BREEZE_SHOOT|BREEZE_JUMP|WIND_CHARGE_BURST|GRASS_BREAK|SLIME_ATTACK|SLIME_JUMP|HONEY_BLOCK_BREAK|BEE_LOOP_AGGRESSIVE|SOUL_ESCAPE|WOLF_HOWL|ENDER_DRAGON_GROWL|RAVAGER_ROAR|NOTE_BLOCK_BELL|NOTE_BLOCK_BASS|BELL_BLOCK|AMETHYST_BLOCK_CHIME|TOTEM_USE|EXPERIENCE_ORB_PICKUP|ANVIL_LAND|EVOKER_CAST_SPELL|ILLUSIONER_MIRROR_MOVE|PHANTOM_SWOOP|POWDER_SNOW_BREAK|FIREWORK_ROCKET_LAUNCH|GENERIC_EXPLODE|CHORUS_FRUIT_TELEPORT|ENDERMAN_TELEPORT|CONDUIT_ACTIVATE|LODESTONE_COMPASS_LOCK|SPIDER_AMBIENT|MACE_SMASH_GROUND_HEAVY|LAVA_POP|LAVA_EXTINGUISH);'
+          echo "## block"; q world.level.block.Blocks | grep -oE ' (CALCITE|TUFF|DRIPSTONE_BLOCK|MOSS_BLOCK|CLAY|SMOOTH_BASALT|AMETHYST_BLOCK|COBWEB|BOOKSHELF|MELON|PUMPKIN|HAY_BLOCK|MOSSY_COBBLESTONE|PACKED_ICE|BLUE_ICE|RED_SAND|TERRACOTTA|GLOWSTONE|SOUL_SAND|MAGMA_BLOCK|BLACKSTONE|BASALT|NETHER_WART_BLOCK|SHROOMLIGHT|END_STONE|BONE_BLOCK|MUD|PODZOL|MYCELIUM|PRISMARINE|OBSIDIAN|CRYING_OBSIDIAN|LAPIS_ORE|EMERALD_ORE|CACTUS|SPONGE);' | tr '\n' ' '
+          echo PROBE_END
