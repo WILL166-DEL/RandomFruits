@@ -10,7 +10,7 @@ powers that you collect and keep, a God Fruit is hidden in every world, and ever
 | Minecraft Java Edition | 26.4.1 | |
 | Fabric Loader | 0.20.1 or newer | Server and every player |
 | [Fabric API](https://modrinth.com/mod/fabric-api) | The version for 26.4.1 | `mods/` folder: server and every player |
-| Random Fruits | `randomfruits-1.3.0.jar` | `mods/` folder: server and every player |
+| Random Fruits | `randomfruits-1.4.0.jar` | `mods/` folder: server and every player |
 | Java | 25 or newer | Server and every player |
 
 **Fabric API is the only other mod you need.** The mod will not start without it. You do not need any
@@ -21,7 +21,7 @@ Items from other mods are optional. If you install any, their items join the ran
 ## Install
 
 1. Install Fabric Loader for Minecraft 26.4.1.
-2. Put the Fabric API jar and `randomfruits-1.3.0.jar` in the `mods/` folder. Do not use the jar ending
+2. Put the Fabric API jar and `randomfruits-1.4.0.jar` in the `mods/` folder. Do not use the jar ending
    in `-sources`, and delete any older Random Fruits jar.
 3. Start the game or server.
 
@@ -148,14 +148,38 @@ Or skip the search with `/give @s randomfruits:god_fruit`.
 **During a deathmatch a god can be hurt, cannot fly, and the God powers deal a quarter of the damage**, so other
 players can still win.
 
-### 5. Deathmatch on your own
+### 5. The arena: the Sundered Crown
+
+![The Sundered Crown](docs/arena-overview.png)
+
+Deathmatches take place in a ruined colosseum on a floating island, 150 blocks wide. The mod builds it by
+itself, high in the sky and far from the world center, so it does not touch the land below.
+
+- **Frost** (north-west): giant ice crystals, a frozen floor and broken arches
+- **Void** (north-east): a shattered obsidian ring and floating steps to climb
+- **Verdant** (south-west): an ancient tree with arching roots, a pond and glowing fruit
+- **Ember** (south-east): a volcano with a lava crater, and basalt columns
+- **Center**: a raised star floor under a gold crown with a beam of light. The border closes here.
+
+Good to know:
+
+- 36 supply crates (barrels) are spread around the arena. Break one for three random items.
+- The rest of the arena cannot be broken, except in Creative.
+- Stairs in each quarter lead up to a raised walkway.
+- Lava and magma hurt. Falling off the island costs two hearts and puts you back in the middle.
+- Before each match the arena repairs itself, refills the crates and removes blocks that players placed.
+
+To look around, run `/deathmatch start`, then `/gamemode creative`.
+
+### 6. Deathmatch on your own
 
 1. Run `/deathmatch`. It shows the time until the next match.
-2. Run `/deathmatch start`. You are moved to the arena and nothing can hurt you for 15 seconds.
+2. Run `/deathmatch start`. The first time, wait while the arena is built; the bar at the top shows the
+   progress. Then you are moved to the arena and nothing can hurt you for 15 seconds.
 3. Watch the bar at the top. The border shrinks from 150 to 6 blocks over 5 minutes.
 4. Run `/deathmatch stop`. You return to where you were.
 
-### 6. Deathmatch with friends
+### 7. Deathmatch with friends
 
 This needs at least two players and PvP turned on.
 
@@ -187,7 +211,7 @@ players are online. Set `arenaShrinkSeconds` to `30` for a faster border.
 | `/deathmatch` | Shows the time until the next match | Everyone |
 | `/deathmatch start` | Starts a match now | Operators |
 | `/deathmatch stop` | Ends the match and sends everyone back | Operators |
-| `/deathmatch setarena` | Puts the arena center where you stand (Overworld only) | Operators |
+| `/deathmatch setarena` | Builds the next arena above where you stand (Overworld only). An arena that was already built stays | Operators |
 
 In single-player, turning cheats on makes you an operator. On a server, type `op YourName` in the server
 console.
@@ -206,7 +230,8 @@ changing it.
 | `deathmatchEnabled` | `true` | Turns the automatic timer on or off |
 | `deathmatchMinutes` | `30` | Playtime before each match |
 | `deathmatchRepeats` | `true` | Restarts the timer after each match |
-| `arenaStartSize`, `arenaEndSize` | `150`, `6` | Border width in blocks |
+| `customArena` | `true` | Fight in the Sundered Crown. If `false`, use natural land |
+| `arenaStartSize`, `arenaEndSize` | `150`, `6` | Border width in blocks. The start size only applies to natural land |
 | `arenaShrinkSeconds` | `300` | How long the border takes to close |
 | `arenaGraceSeconds` | `15` | Safe time at the start |
 
