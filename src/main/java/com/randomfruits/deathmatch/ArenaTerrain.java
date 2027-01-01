@@ -39,7 +39,7 @@ final class ArenaTerrain {
 
 		return new DeathmatchData.Arena(
 				(int) (level.getWorldBorder().getCenterX() + Math.cos(angle) * distance),
-				(int) (level.getWorldBorder().getCenterZ() + Math.sin(angle) * distance));
+				(int) (level.getWorldBorder().getCenterZ() + Math.sin(angle) * distance), 0);
 	}
 
 	private static BlockPos surface(ServerLevel level, int x, int z) {

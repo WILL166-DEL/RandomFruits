@@ -47,7 +47,10 @@ public final class ModConfig {
 	/** Restart the timer after each match. If false, only one timed match runs per server start. */
 	public boolean deathmatchRepeats = true;
 
-	/** Arena width in blocks at the start and at the end, and how long the border takes to close. */
+	/** Fight in the Sundered Crown, a custom arena built in the sky. If false, use natural land. */
+	public boolean customArena = true;
+
+	/** Arena width in blocks at the start (natural land only; the custom arena is always 150) and at the end, and how long the border takes to close. */
 	public int arenaStartSize = 150;
 	public int arenaEndSize = 6;
 	public int arenaShrinkSeconds = 300;
