@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -29,7 +30,9 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 
+import com.randomfruits.arena.SkyArena;
 import com.randomfruits.config.ModConfig;
 import com.randomfruits.fruit.FruitManager;
 
@@ -46,6 +49,10 @@ public final class Deathmatch {
 	private static final int CLOSED_SECONDS = 30;
 	private static final int CELEBRATION_SECONDS = 10;
 	private static final double SPAWN_RING = 0.35;
+	private static final int BUILD_SECONDS = 180;
+	private static final long BACKGROUND_BUILD_MS = 15L;
+	private static final long URGENT_BUILD_MS = 35L;
+	private static final float FALL_DAMAGE = 4.0F;
 
 	private static Phase phase = Phase.WAITING;
 	private static int phaseTicks;
@@ -54,6 +61,11 @@ public final class Deathmatch {
 	private static final Set<UUID> ALIVE = new LinkedHashSet<>();
 	private static DeathmatchData.@Nullable Arena arena;
 	private static @Nullable ServerBossEvent bar;
+
+	/** The build or repair in progress, whether the arena is ready, and whether a match waits for it. */
+	private static @Nullable SkyArena builder;
+	private static boolean arenaReady;
+	private static boolean startWhenBuilt;
 
 	private Deathmatch() {
 	}
@@ -64,6 +76,7 @@ public final class Deathmatch {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			reset();
 			timerDone = false;
+			arenaReady = false;
 			// A leftover backup means the server crashed during a match.
 			restoreBorder(server);
 		});
@@ -75,6 +88,18 @@ public final class Deathmatch {
 			reset();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(Deathmatch::tick);
+
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> {
+			BlockPos center = level instanceof ServerLevel serverLevel && !player.isCreative() ? skyArenaCenter(serverLevel) : null;
+			return center == null || !SkyArena.isProtected(center, pos);
+		});
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
+			BlockPos center = level instanceof ServerLevel serverLevel && !player.isCreative() ? skyArenaCenter(serverLevel) : null;
+
+			if (center != null) {
+				SkyArena.openCrate((ServerLevel) level, center, pos, state);
+			}
+		});
 
 		ServerPlayerEvents.JOIN.register(Deathmatch::onArrive);
 		ServerPlayerEvents.LEAVE.register(player -> {
@@ -147,6 +172,7 @@ public final class Deathmatch {
 
 	private static void tick(MinecraftServer server) {
 		phaseTicks++;
+		tickBuilder(server);
 
 		if (phaseTicks % SECOND != 0) {
 			return;
@@ -198,7 +224,27 @@ public final class Deathmatch {
 		}
 	}
 
+	private static void tickBuilder(MinecraftServer server) {
+		if (builder == null || !builder.work(startWhenBuilt ? URGENT_BUILD_MS : BACKGROUND_BUILD_MS)) {
+			return;
+		}
+
+		builder = null;
+		arenaReady = true;
+
+		if (startWhenBuilt) {
+			startWhenBuilt = false;
+			launch(server);
+		}
+	}
+
 	private static void tickWaiting(MinecraftServer server) {
+		if (startWhenBuilt && builder != null) {
+			showBar(server, Component.translatable("deathmatch.randomfruits.bar.building", (int) (builder.progress() * 100.0F)),
+					builder.progress(), BossEvent.BossBarColor.BLUE);
+			return;
+		}
+
 		ModConfig config = ModConfig.get();
 		int online = server.getPlayerList().getPlayerCount();
 
@@ -222,8 +268,13 @@ public final class Deathmatch {
 			return;
 		}
 
-		// Look for land during the countdown, one spot per second, to avoid a freeze at the start.
-		if (DeathmatchData.world(server).arena().isEmpty()) {
+		if (config.customArena) {
+			// Raise or repair the arena in the background, so the match can begin on time.
+			if (left <= BUILD_SECONDS) {
+				beginBuilding(server);
+			}
+		} else if (DeathmatchData.world(server).arena().isEmpty()) {
+			// Look for land one spot per second, to avoid a freeze at the start.
 			DeathmatchData.Arena found = ArenaTerrain.tryPick(server.overworld(), config.arenaStartSize);
 
 			if (found != null) {
@@ -248,8 +299,69 @@ public final class Deathmatch {
 
 	// ---- Match flow ----
 
-	/** Starts a match now. Returns false if one is running or nobody is online. */
+	/** Starts a match, building the arena first if needed. Returns false if one is running or nobody is online. */
 	public static boolean start(MinecraftServer server) {
+		if (isActive() || startWhenBuilt || server.getPlayerList().getPlayerCount() == 0) {
+			return false;
+		}
+
+		if (ModConfig.get().customArena && !arenaReady) {
+			beginBuilding(server);
+			startWhenBuilt = true;
+			broadcast(server, Component.translatable("deathmatch.randomfruits.building").withStyle(ChatFormatting.AQUA));
+			return true;
+		}
+
+		return launch(server);
+	}
+
+	private static void beginBuilding(MinecraftServer server) {
+		if (arenaReady || builder != null) {
+			return;
+		}
+
+		ServerLevel level = server.overworld();
+		DeathmatchData.Arena spot = DeathmatchData.world(server).arena()
+				.orElseGet(() -> ArenaTerrain.randomSpot(level, SkyArena.BORDER_SIZE));
+
+		if (spot.floor() == 0) {
+			spot = new DeathmatchData.Arena(spot.x(), spot.z(), SkyArena.chooseFloor(level, spot.x(), spot.z()));
+			DeathmatchData.setArena(server, spot);
+		}
+
+		builder = new SkyArena(level, spot.center());
+	}
+
+	/** Builds the whole arena at once and returns how many blocks are wrong afterwards. Used by the tests. */
+	public static int buildNow(MinecraftServer server) {
+		beginBuilding(server);
+
+		if (builder == null) {
+			return 0;
+		}
+
+		SkyArena finished = builder;
+		finished.work(Long.MAX_VALUE / 2_000_000L);
+		builder = null;
+		arenaReady = true;
+		return finished.countDifferences();
+	}
+
+	/** Center of the custom arena in this level, or null if there is none. */
+	public static @Nullable BlockPos skyArenaCenter(ServerLevel level) {
+		if (!ModConfig.get().customArena || level != level.getServer().overworld()) {
+			return null;
+		}
+
+		DeathmatchData.Arena saved = DeathmatchData.world(level.getServer()).arena().orElse(null);
+		return saved == null || saved.floor() == 0 ? null : saved.center();
+	}
+
+	private static int startSize() {
+		return ModConfig.get().customArena ? SkyArena.BORDER_SIZE : ModConfig.get().arenaStartSize;
+	}
+
+	private static boolean launch(MinecraftServer server) {
 		List<ServerPlayer> players = new ArrayList<>();
 
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -264,7 +376,8 @@ public final class Deathmatch {
 
 		ModConfig config = ModConfig.get();
 		ServerLevel level = server.overworld();
-		arena = findArena(server, level, config.arenaStartSize);
+		arena = findArena(server, level, startSize());
+		BlockPos sky = skyArenaCenter(level);
 		DeathmatchData.setPlayedTicks(server, 0L);
 		solo = players.size() == 1;
 		ALIVE.clear();
@@ -272,10 +385,12 @@ public final class Deathmatch {
 		for (int i = 0; i < players.size(); i++) {
 			ServerPlayer player = players.get(i);
 			double angle = Math.PI * 2.0 * i / players.size();
-			double distance = config.arenaStartSize * SPAWN_RING;
+			double distance = startSize() * SPAWN_RING;
+			Vec3 spot = sky != null ? SkyArena.spawnPoint(sky, angle) : ArenaTerrain.standingSpot(level,
+					arena.x() + Math.cos(angle) * distance, arena.z() + Math.sin(angle) * distance);
 			ALIVE.add(player.getUUID());
 			rememberPosition(player);
-			sendToArena(player, arena.x() + Math.cos(angle) * distance, arena.z() + Math.sin(angle) * distance);
+			sendToArena(player, spot);
 			player.setGameMode(GameType.SURVIVAL);
 			refresh(player);
 			title(player, Component.translatable("deathmatch.randomfruits.title").withStyle(ChatFormatting.RED),
@@ -285,7 +400,7 @@ public final class Deathmatch {
 		WorldBorder border = level.getWorldBorder();
 		DeathmatchData.setBorderBackup(server, new WorldBorder.Settings(border));
 		border.setCenter(arena.x() + 0.5, arena.z() + 0.5);
-		border.setSize(config.arenaStartSize);
+		border.setSize(startSize());
 		border.setSafeZone(0.0);
 		border.setDamagePerBlock(1.0);
 		border.setWarningBlocks(8);
@@ -299,7 +414,7 @@ public final class Deathmatch {
 	private static void startShrinking(MinecraftServer server) {
 		ModConfig config = ModConfig.get();
 		ServerLevel level = server.overworld();
-		level.getWorldBorder().lerpSizeBetween(config.arenaStartSize, config.arenaEndSize,
+		level.getWorldBorder().lerpSizeBetween(startSize(), config.arenaEndSize,
 				(long) config.arenaShrinkSeconds * SECOND, level.getGameTime());
 		enter(Phase.SHRINKING);
 		broadcast(server, Component.translatable("deathmatch.randomfruits.fight").withStyle(ChatFormatting.RED));
@@ -352,6 +467,8 @@ public final class Deathmatch {
 	private static void finish(MinecraftServer server) {
 		restoreBorder(server);
 		reset();
+		// Repaired before the next match: crates refilled, damage undone, placed blocks removed.
+		arenaReady = false;
 
 		for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
 			if (player.isAlive()) {
@@ -364,6 +481,13 @@ public final class Deathmatch {
 
 	/** Operator stop. Returns false if no match is running. */
 	public static boolean stop(MinecraftServer server) {
+		if (startWhenBuilt) {
+			startWhenBuilt = false;
+			hideBar();
+			broadcast(server, Component.translatable("deathmatch.randomfruits.stopped"));
+			return true;
+		}
+
 		if (!isActive()) {
 			return false;
 		}
@@ -374,7 +498,10 @@ public final class Deathmatch {
 	}
 
 	public static void setArena(MinecraftServer server, int x, int z) {
-		DeathmatchData.setArena(server, new DeathmatchData.Arena(x, z));
+		DeathmatchData.setArena(server, new DeathmatchData.Arena(x, z, 0));
+		builder = null;
+		arenaReady = false;
+		startWhenBuilt = false;
 	}
 
 	// ---- Players ----
@@ -387,7 +514,7 @@ public final class Deathmatch {
 			}
 
 			rememberPosition(player);
-			sendToArena(player, arena.x(), arena.z());
+			sendToArena(player, middle(player.level().getServer()));
 			player.setGameMode(GameType.SPECTATOR);
 		} else {
 			sendHome(player);
@@ -401,9 +528,13 @@ public final class Deathmatch {
 		}
 	}
 
-	private static void sendToArena(ServerPlayer player, double x, double z) {
+	private static Vec3 middle(MinecraftServer server) {
+		BlockPos sky = skyArenaCenter(server.overworld());
+		return sky != null ? SkyArena.centerPoint(sky) : ArenaTerrain.standingSpot(server.overworld(), arena.x(), arena.z());
+	}
+
+	private static void sendToArena(ServerPlayer player, Vec3 spot) {
 		ServerLevel level = player.level().getServer().overworld();
-		Vec3 spot = ArenaTerrain.standingSpot(level, x, z);
 		FruitManager.cancelFlight(player);
 		FruitManager.grounded(player);
 		player.removeAllEffects();
@@ -438,11 +569,24 @@ public final class Deathmatch {
 		player.resetFallDistance();
 	}
 
-	/** Leaving through a portal does not get anyone out of the match. */
+	/** Nobody leaves the match through a portal or by falling off the island. */
 	private static void bringBackEscapees(MinecraftServer server) {
+		BlockPos sky = skyArenaCenter(server.overworld());
+
 		for (ServerPlayer player : contestants(server)) {
-			if (arena != null && player.isAlive() && player.level() != server.overworld()) {
-				sendToArena(player, arena.x(), arena.z());
+			if (arena == null || !player.isAlive()) {
+				continue;
+			}
+
+			boolean fallen = sky != null && player.level() == server.overworld() && SkyArena.hasFallen(sky, player.getY());
+
+			if (player.level() != server.overworld() || fallen) {
+				// The middle is the one place that is always inside the border.
+				sendToArena(player, middle(server));
+			}
+
+			if (fallen) {
+				player.hurtServer(player.level(), player.damageSources().magic(), FALL_DAMAGE);
 			}
 		}
 	}
@@ -509,6 +653,8 @@ public final class Deathmatch {
 		enter(Phase.WAITING);
 		ALIVE.clear();
 		arena = null;
+		builder = null;
+		startWhenBuilt = false;
 		hideBar();
 	}
 
@@ -517,7 +663,7 @@ public final class Deathmatch {
 	private static void showMatchBar(MinecraftServer server) {
 		double size = server.overworld().getWorldBorder().getSize();
 		showBar(server, Component.translatable("deathmatch.randomfruits.bar.match", ALIVE.size(), (int) size),
-				(float) (size / ModConfig.get().arenaStartSize), BossEvent.BossBarColor.RED);
+				(float) (size / startSize()), BossEvent.BossBarColor.RED);
 	}
 
 	private static void showBar(MinecraftServer server, Component name, float progress, BossEvent.BossBarColor color) {

@@ -7,20 +7,25 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 
+import com.randomfruits.arena.SkyArena;
 import com.randomfruits.config.ModConfig;
 import com.randomfruits.deathmatch.Deathmatch;
 import com.randomfruits.drops.DropMode;
@@ -89,17 +94,25 @@ public class RandomFruitsGameTest {
 		FruitManager.tick(server);
 		helper.assertTrue(second.getAbilities().mayfly, "A god cannot fly");
 
+		// Build first, so the match below starts at once. The timed match later uses the gradual build.
+		long began = System.nanoTime();
+		helper.assertValueEqual(Deathmatch.buildNow(server), 0, "wrong arena blocks");
+		System.out.println("ARENA built in " + (System.nanoTime() - began) / 1_000_000L + " ms");
+		BlockPos center = Deathmatch.skyArenaCenter(server.overworld());
+		helper.assertTrue(center != null, "No arena center");
+		checkArena(helper, server.overworld(), center, first);
+
 		helper.assertTrue(Deathmatch.start(server), "Match did not start");
 		helper.assertFalse(Deathmatch.start(server), "Second match started");
 		helper.assertValueEqual(Deathmatch.aliveCount(), 3, "players alive");
-		helper.assertTrue(border.getSize() == config.arenaStartSize, "Border was not set");
+		helper.assertTrue(border.getSize() == SkyArena.BORDER_SIZE, "Border was not set");
 		helper.assertTrue(first.position().distanceTo(home) > 500.0, "Player was not moved");
 		helper.assertTrue(border.isWithinBounds(first.position()), "Player is outside the arena");
 		helper.assertFalse(FruitManager.isGod(second), "A god is immortal in a match");
 
 		// 2 s grace, then halfway through the 20 s shrink.
 		helper.runAfterDelay(245, () -> {
-			double middle = (config.arenaStartSize + config.arenaEndSize) / 2.0;
+			double middle = (SkyArena.BORDER_SIZE + config.arenaEndSize) / 2.0;
 			helper.assertTrue(Math.abs(border.getSize() - middle) < 10.0, "Border is " + border.getSize() + " halfway");
 			helper.assertTrue(Deathmatch.phase() == Deathmatch.Phase.SHRINKING, "Wrong phase " + Deathmatch.phase());
 
@@ -140,6 +153,39 @@ public class RandomFruitsGameTest {
 
 			helper.succeed();
 		});
+	}
+
+	private static void checkArena(GameTestHelper helper, ServerLevel level, BlockPos center, ServerPlayer player) {
+		for (int degrees = 0; degrees < 360; degrees++) {
+			BlockPos feet = BlockPos.containing(SkyArena.spawnPoint(center, Math.toRadians(degrees)));
+			helper.assertTrue(level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir()
+					&& !level.getBlockState(feet.below()).isAir(), "Bad arrival point at " + degrees);
+		}
+
+		BlockPos middle = BlockPos.containing(SkyArena.centerPoint(center));
+		helper.assertTrue(level.getBlockState(middle).isAir() && !level.getBlockState(middle.below()).isAir(), "Bad center point");
+
+		// The floor is protected; a crate is not, and gives items.
+		helper.assertFalse(canBreak(level, player, middle.below()), "The dais can be broken");
+		BlockPos crate = null;
+
+		for (BlockPos pos : BlockPos.betweenClosed(center.offset(-20, 1, -20), center.offset(20, 20, 20))) {
+			if (level.getBlockState(pos).is(Blocks.BARREL)) {
+				crate = pos.immutable();
+				break;
+			}
+		}
+
+		helper.assertTrue(crate != null, "No crate near the center");
+		helper.assertTrue(canBreak(level, player, crate), "A crate cannot be broken");
+		int before = level.getEntitiesOfClass(ItemEntity.class, new AABB(crate).inflate(2.0)).size();
+		SkyArena.openCrate(level, center, crate, level.getBlockState(crate));
+		int after = level.getEntitiesOfClass(ItemEntity.class, new AABB(crate).inflate(2.0)).size();
+		helper.assertTrue(after == before + 2, "A crate gave " + (after - before) + " bonus items");
+	}
+
+	private static boolean canBreak(ServerLevel level, ServerPlayer player, BlockPos pos) {
+		return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, level.getBlockState(pos), null);
 	}
 
 	@GameTest

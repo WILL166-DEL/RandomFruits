@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import org.jspecify.annotations.Nullable;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -32,11 +33,17 @@ final class DeathmatchData {
 		).apply(instance, World::new));
 	}
 
-	record Arena(int x, int z) {
+	/** Floor is the height of the custom arena, or 0 while it has not been built. */
+	record Arena(int x, int z, int floor) {
 		static final Codec<Arena> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.INT.fieldOf("x").forGetter(Arena::x),
-				Codec.INT.fieldOf("z").forGetter(Arena::z)
+				Codec.INT.fieldOf("z").forGetter(Arena::z),
+				Codec.INT.optionalFieldOf("floor", 0).forGetter(Arena::floor)
 		).apply(instance, Arena::new));
+
+		BlockPos center() {
+			return new BlockPos(x, floor, z);
+		}
 	}
 
 	/** Where a player was, and in which game mode, before being taken to the arena. */

@@ -249,5 +249,7 @@
   "commands.randomfruits.powers.all": "You now have every power",
   "commands.randomfruits.powers.clear": "Your powers have been removed",
   "key.randomfruits.switch_power": "Switch Power (sneak for previous)",
-  "key.randomfruits.list_powers": "List Powers"
+  "key.randomfruits.list_powers": "List Powers",
+  "deathmatch.randomfruits.building": "The Sundered Crown is rising. The deathmatch starts when it is ready!",
+  "deathmatch.randomfruits.bar.building": "Raising the arena: %s%%"
 }
