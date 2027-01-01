@@ -22,7 +22,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 
 import com.randomfruits.arena.SkyArena;
@@ -100,7 +99,7 @@ public class RandomFruitsGameTest {
 		System.out.println("ARENA built in " + (System.nanoTime() - began) / 1_000_000L + " ms");
 		BlockPos center = Deathmatch.skyArenaCenter(server.overworld());
 		helper.assertTrue(center != null, "No arena center");
-		checkArena(helper, server.overworld(), center, first);
+		checkArena(helper, server.overworld(), center);
 
 		helper.assertTrue(Deathmatch.start(server), "Match did not start");
 		helper.assertFalse(Deathmatch.start(server), "Second match started");
@@ -135,6 +134,9 @@ public class RandomFruitsGameTest {
 
 			// From here on nobody starts a match: the playtime timer has to do it.
 			config.deathmatchMinutes = 1;
+			BlockPos floor = Deathmatch.skyArenaCenter(server.overworld()).offset(0, 0, 58);
+			server.overworld().setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
+			server.overworld().setBlockAndUpdate(floor.above(), Blocks.DIRT.defaultBlockState());
 		});
 
 		helper.runAfterDelay(245 + 230 + 1000, () ->
@@ -142,6 +144,9 @@ public class RandomFruitsGameTest {
 
 		helper.runAfterDelay(245 + 230 + 1240, () -> {
 			helper.assertTrue(Deathmatch.isActive(), "Timer did not start a match");
+			BlockPos floor = Deathmatch.skyArenaCenter(server.overworld()).offset(0, 0, 58);
+			helper.assertTrue(!server.overworld().getBlockState(floor).isAir()
+					&& server.overworld().getBlockState(floor.above()).isAir(), "Arena was not repaired");
 			helper.assertValueEqual(Deathmatch.aliveCount(), 3, "players alive");
 			helper.assertTrue(Deathmatch.stop(server), "Match did not stop");
 			helper.assertTrue(border.getSize() == originalSize, "Border not restored after stop");
@@ -155,7 +160,7 @@ public class RandomFruitsGameTest {
 		});
 	}
 
-	private static void checkArena(GameTestHelper helper, ServerLevel level, BlockPos center, ServerPlayer player) {
+	private static void checkArena(GameTestHelper helper, ServerLevel level, BlockPos center) {
 		for (int degrees = 0; degrees < 360; degrees++) {
 			BlockPos feet = BlockPos.containing(SkyArena.spawnPoint(center, Math.toRadians(degrees)));
 			helper.assertTrue(level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir()
@@ -166,7 +171,8 @@ public class RandomFruitsGameTest {
 		helper.assertTrue(level.getBlockState(middle).isAir() && !level.getBlockState(middle.below()).isAir(), "Bad center point");
 
 		// The floor is protected; a crate is not, and gives items.
-		helper.assertFalse(canBreak(level, player, middle.below()), "The dais can be broken");
+		helper.assertTrue(SkyArena.isProtected(center, middle.below()), "The dais can be broken");
+		helper.assertFalse(SkyArena.isProtected(center, middle), "Placed blocks cannot be removed");
 		BlockPos crate = null;
 
 		for (BlockPos pos : BlockPos.betweenClosed(center.offset(-20, 1, -20), center.offset(20, 20, 20))) {
@@ -177,15 +183,11 @@ public class RandomFruitsGameTest {
 		}
 
 		helper.assertTrue(crate != null, "No crate near the center");
-		helper.assertTrue(canBreak(level, player, crate), "A crate cannot be broken");
+		helper.assertFalse(SkyArena.isProtected(center, crate), "A crate cannot be broken");
 		int before = level.getEntitiesOfClass(ItemEntity.class, new AABB(crate).inflate(2.0)).size();
 		SkyArena.openCrate(level, center, crate, level.getBlockState(crate));
 		int after = level.getEntitiesOfClass(ItemEntity.class, new AABB(crate).inflate(2.0)).size();
 		helper.assertTrue(after == before + 2, "A crate gave " + (after - before) + " bonus items");
-	}
-
-	private static boolean canBreak(ServerLevel level, ServerPlayer player, BlockPos pos) {
-		return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, level.getBlockState(pos), null);
 	}
 
 	@GameTest
