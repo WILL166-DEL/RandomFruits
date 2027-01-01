@@ -1,0 +1,18 @@
+name: probe
+on: [push]
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: 'microsoft' }
+      - run: |
+          chmod +x gradlew; ./gradlew compileJava -q || true
+          J=$(find ~/.gradle .gradle -name '*.jar' -size +5M | grep -i minecraft | tr '\n' ':'); P=net.minecraft; q(){ javap -protected -cp "$J" "$P.$1"; }
+          echo PROBE_START
+          q world.level.block.Blocks | grep -E 'static final' | sed -E 's/.*static final ([^ ]+) ([A-Z_0-9]+);/\1:\2/; s/net.minecraft.world.level.block.//' | grep -E 'DEEPSLATE|BLACKSTONE|BASALT|QUARTZ|CALCITE|SNOW|ICE|MOSS|LEAVES|CHERRY|_LOG|_WOOD|OBSIDIAN|PURPUR|END_|AMETHYST|LANTERN|SHROOM|GLOW|CHAIN|WOOL|GLASS|GOLD_BLOCK|GILDED|TUFF|CAMPFIRE|BEACON|IRON_BLOCK|BARREL|PRISMARINE|WATER|LAVA|MAGMA|COPPER_BLOCK|FROGLIGHT|CONCRETE|TERRACOTTA|MUD|ROOT|SCULK|STONE_BRICK' | tr '\n' ' '
+          echo; echo "## flags"; javap -constants -cp "$J" $P.world.level.block.Block | grep UPDATE
+          for c in LanternBlock LeavesBlock StairBlock SlabBlock ChainBlock WeatheringCopperBlocks ColorCollection; do echo "## $c"; q world.level.block.$c | grep -E 'Property|public' | head -14; done
+          q world.level.LevelWriter | grep setBlock
+          echo PROBE_END
